@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postaí Envios by Synapse — Frete para lojistas</title>
+<meta name="description" content="Cote frete de Correios, Jadlog e Loggi num lugar só. Plataforma para lojistas cotarem e acompanharem envios sem complicação.">
+<style>
+:root{--verde:#0b4f3a;--verde2:#083d2d;--fundo:#f7f6f2;--texto:#22271f;--muted:#5c665c;--borda:#ddd8cc;--laranja:#d97a16;--erro:#b3261e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);line-height:1.5}
+header{background:var(--verde);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.logo{width:42px;height:42px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.logo svg{width:26px;height:26px}
+header h1{font-size:19px;line-height:1.2}
+header p{font-size:12.5px;opacity:.85}
+main{max-width:760px;margin:0 auto;padding:18px 14px 60px}
+.intro h2{font-size:26px;line-height:1.25;margin:6px 0 8px}
+.intro p{color:var(--muted);font-size:15.5px}
+.transportadoras{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.transportadoras span{background:#fff;border:1px solid var(--borda);border-radius:20px;padding:5px 13px;font-size:13.5px;font-weight:600}
+section{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:18px 16px;margin-top:18px}
+section h3{font-size:17px;margin-bottom:4px}
+section .sub{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:520px){.grid3{grid-template-columns:1fr 1fr 1fr;gap:8px}}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+input,select{width:100%;padding:11px 10px;border:1px solid #c9c3b4;border-radius:7px;font-size:16px;background:#fff;color:var(--texto)}
+input:focus{outline:2px solid var(--verde);outline-offset:1px}
+.campo{margin-bottom:12px}
+button{width:100%;background:var(--verde);color:#fff;border:none;border-radius:8px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+button:hover{background:var(--verde2)}
+button:disabled{opacity:.55;cursor:wait}
+button.secundario{background:#fff;color:var(--verde);border:1.5px solid var(--verde)}
+.erro{display:none;background:#fdecea;border:1px solid #f2b8b3;color:var(--erro);border-radius:8px;padding:11px 13px;font-size:14px;margin-top:12px}
+.aviso{background:#fff6e8;border:1px solid #f0d3a6;color:#7a4a08;border-radius:8px;padding:11px 13px;font-size:14px;margin-top:12px}
+.opcao{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--borda);border-radius:9px;padding:13px 14px;margin-bottom:10px;cursor:pointer;background:#fff}
+.opcao.selecionada{border-color:var(--verde);background:#eef6f1}
+.opcao .nome{font-weight:700;font-size:15.5px}
+.opcao .prazo{color:var(--muted);font-size:13px}
+.opcao .preco{font-weight:800;font-size:18px;color:var(--verde);white-space:nowrap}
+.selo{font-size:11px;font-weight:700;color:#fff;background:var(--laranja);border-radius:4px;padding:2px 7px;margin-left:7px;vertical-align:2px}
+.oculto{display:none}
+.resumo{font-size:14.5px}
+.resumo div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid #eee9dc}
+.resumo div:last-child{border-bottom:none}
+.resumo b{text-align:right}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 40px}
+footer a{color:var(--verde);font-weight:600;text-decoration:none}
+.buscando{font-size:12.5px;color:var(--muted);margin-top:4px;display:none}
+.endereco-auto{font-size:13.5px;color:var(--verde);font-weight:600;margin-top:5px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4f3a" stroke-width="1.8"><path d="M12 2.5 21 7v10l-9 4.5L3 17V7l9-4.5Z"/><path d="M3 7l9 4.5L21 7M12 11.5V21"/></svg></div>
+  <div>
+    <h1>Postaí Envios <span style="font-weight:400;font-size:14px">by Synapse</span></h1>
+    <p>Frete para lojistas · postaienvios.com.br</p>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <h2>Sua loja pagando menos no frete</h2>
+    <p>Cote em várias transportadoras num lugar só, compare preço e prazo de verdade e acompanhe seu envio sem complicação.</p>
+    <div class="transportadoras"><span>Correios</span><span>Jadlog</span><span>Loggi</span></div>
+  </div>
+
+  <section id="cotacao">
+    <h3>1. Cote seu frete</h3>
+    <p class="sub">Preço e prazo reais, direto das transportadoras.</p>
+    <div class="grid">
+      <div class="campo"><label for="cepOrigem">CEP de origem</label><input id="cepOrigem" inputmode="numeric" placeholder="01153-000" maxlength="9"></div>
+      <div class="campo"><label for="cepDestino">CEP de destino</label><input id="cepDestino" inputmode="numeric" placeholder="20020-050" maxlength="9"></div>
+    </div>
+    <div class="grid">
+      <div class="campo"><label for="peso">Peso (kg)</label><input id="peso" inputmode="decimal" placeholder="0,3"></div>
+      <div class="campo"><label for="valorDeclarado">Valor declarado (R$)</label><input id="valorDeclarado" inputmode="decimal" placeholder="100,00"></div>
+    </div>
+    <div class="grid3">
+      <div class="campo"><label for="comprimento">Compr. (cm)</label><input id="comprimento" inputmode="numeric" placeholder="16"></div>
+      <div class="campo"><label for="largura">Largura (cm)</label><input id="largura" inputmode="numeric" placeholder="11"></div>
+      <div class="campo"><label for="altura">Altura (cm)</label><input id="altura" inputmode="numeric" placeholder="2"></div>
+    </div>
+    <button id="btnCotar" type="button">Cotar frete</button>
+    <div class="erro" id="erroCotacao"></div>
+    <div id="resultados" style="margin-top:16px"></div>
+  </section>
+
+  <section id="dados" class="oculto">
+    <h3>2. Dados do envio</h3>
+    <p class="sub">O endereço vem automático pelo CEP. Você só completa nome, CPF, número e o produto.</p>
+    <div class="campo"><label for="nomeDest">Nome do destinatário</label><input id="nomeDest" autocomplete="name" placeholder="Nome completo"></div>
+    <div class="campo"><label for="cpfDest">CPF do destinatário</label><input id="cpfDest" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div>
+    <div class="campo">
+      <label for="cepDest2">CEP de destino</label>
+      <input id="cepDest2" inputmode="numeric" maxlength="9">
+      <div class="buscando" id="buscandoCep">Buscando endereço…</div>
+      <div class="endereco-auto" id="enderecoAuto"></div>
+    </div>
+    <div class="grid">
+      <div class="campo"><label for="numero">Número</label><input id="numero" inputmode="numeric" placeholder="123"></div>
+      <div class="campo"><label for="complemento">Complemento (opcional)</label><input id="complemento" placeholder="Apto, bloco…"></div>
+    </div>
+    <div class="campo"><label for="produto">Nome do produto</label><input id="produto" placeholder="Ex.: camiseta, livro, peça…"></div>
+    <div class="grid">
+      <div class="campo"><label for="valorProduto">Valor (R$)</label><input id="valorProduto" inputmode="decimal" placeholder="49,90"></div>
+      <div class="campo"><label for="quantidade">Quantidade</label><input id="quantidade" inputmode="numeric" value="1"></div>
+    </div>
+    <button id="btnResumo" type="button">Ver resumo do envio</button>
+    <div class="erro" id="erroDados"></div>
+  </section>
+
+  <section id="resumoSecao" class="oculto">
+    <h3>3. Resumo do envio</h3>
+    <p class="sub">Confira antes de falar com a gente.</p>
+    <div class="resumo" id="resumo"></div>
+    <div class="aviso"><strong>Emissão de etiqueta em liberação.</strong> A cotação já é real; a emissão e o pagamento da etiqueta dentro da plataforma estão sendo liberados. Fale com a gente no WhatsApp para concluir seu envio agora.</div>
+    <button id="btnWhatsResumo" type="button" style="margin-top:14px">Concluir pelo WhatsApp</button>
+  </section>
+
+  <section id="interesse">
+    <h3>É lojista e quer usar o Postaí?</h3>
+    <p class="sub">Deixe seu nome e WhatsApp que a gente te chama para liberar sua conta.</p>
+    <div class="campo"><label for="nomeLoja">Seu nome ou nome da loja</label><input id="nomeLoja" placeholder="Ex.: Loja da Ana"></div>
+    <div class="campo"><label for="whatsLoja">Seu WhatsApp (com DDD)</label><input id="whatsLoja" inputmode="numeric" placeholder="(11) 99999-9999" maxlength="15"></div>
+    <button id="btnInteresse" type="button" class="secundario">Quero ser chamado no WhatsApp</button>
+    <div class="erro" id="erroInteresse"></div>
+  </section>
+</main>
+
+<footer>
+  Postaí Envios by Synapse · <a href="https://www.instagram.com/postaienvios" target="_blank" rel="noopener">@postaienvios</a><br>
+  WhatsApp: <a href="https://wa.me/5511999099102" target="_blank" rel="noopener">(11) 99909-9102</a> · postaienvioss@gmail.com
+</footer>
+
+<script>
+var API_COTACAO = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-cotacao";
+var WHATS = "5511999099102";
+var selecionada = null, endereco = null;
+
+function $(id){return document.getElementById(id)}
+function soDigitos(v){return (v||"").replace(/\D/g,"")}
+function numero(v){return parseFloat(String(v||"").replace(/\./g,"").replace(",","."))}
+function moeda(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
+function mascaraCep(el){el.addEventListener("input",function(){var d=soDigitos(el.value).slice(0,8);el.value=d.length>5?d.slice(0,5)+"-"+d.slice(5):d})}
+["cepOrigem","cepDestino","cepDest2"].forEach(function(id){mascaraCep($(id))});
+$("cpfDest").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>9)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);else if(d.length>6)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6);else if(d.length>3)r=d.slice(0,3)+"."+d.slice(3);this.value=r});
+$("whatsLoja").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>6)r="("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);else if(d.length>2)r="("+d.slice(0,2)+") "+d.slice(2);this.value=r});
+
+function mostrarErro(id,msg){var e=$(id);e.textContent=msg;e.style.display=msg?"block":"none"}
+
+$("btnCotar").addEventListener("click",function(){
+  mostrarErro("erroCotacao","");
+  var origem=soDigitos($("cepOrigem").value), destino=soDigitos($("cepDestino").value);
+  var peso=numero($("peso").value), valor=numero($("valorDeclarado").value)||0;
+  var comp=numero($("comprimento").value), larg=numero($("largura").value), alt=numero($("altura").value);
+  if(origem.length!==8||destino.length!==8){mostrarErro("erroCotacao","Confira os CEPs: precisam ter 8 dígitos.");return}
+  if(!(peso>0)||!(comp>0)||!(larg>0)||!(alt>0)){mostrarErro("erroCotacao","Preencha peso e medidas do pacote.");return}
+  var btn=this;btn.disabled=true;btn.textContent="Cotando…";
+  $("resultados").innerHTML="";
+  fetch(API_COTACAO,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    cep_origem:origem,cep_destino:destino,peso_kg:peso,altura_cm:alt,largura_cm:larg,comprimento_cm:comp,valor_declarado:valor
+  })}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+  .then(function(res){
+    btn.disabled=false;btn.textContent="Cotar frete";
+    var opcoes=(res.j&&res.j.opcoes)||[];
+    if(!res.ok||!opcoes.length){
+      mostrarErro("erroCotacao",(res.j&&res.j.erro)||"Não conseguimos cotar agora. Confira os CEPs e tente de novo.");
+      return;
+    }
+    var html="<p class='sub' style='margin-bottom:10px'>Toque numa opção para continuar:</p>";
+    opcoes.forEach(function(o,i){
+      html+="<div class='opcao' data-i='"+i+"' role='button' tabindex='0'><div><span class='nome'>"+o.nome+"</span>"+(i===0?"<span class='selo'>MENOR PREÇO</span>":"")+"<div class='prazo'>Prazo estimado: "+o.prazo_dias+(o.prazo_dias===1?" dia útil":" dias úteis")+"</div></div><div class='preco'>"+moeda(o.preco)+"</div></div>";
+    });
+    $("resultados").innerHTML=html;
+    Array.prototype.forEach.call(document.querySelectorAll(".opcao"),function(el){
+      el.addEventListener("click",function(){
+        Array.prototype.forEach.call(document.querySelectorAll(".opcao"),function(x){x.classList.remove("selecionada")});
+        el.classList.add("selecionada");
+        selecionada=opcoes[parseInt(el.getAttribute("data-i"),10)];
+        $("cepDest2").value=$("cepDestino").value;
+        $("dados").classList.remove("oculto");
+        buscarCep();
+        $("dados").scrollIntoView({behavior:"smooth"});
+      });
+    });
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Cotar frete";
+    mostrarErro("erroCotacao","Sem conexão com a cotação agora. Tente de novo em instantes.");
+  });
+});
+
+function buscarCep(){
+  var cep=soDigitos($("cepDest2").value);
+  if(cep.length!==8)return;
+  $("buscandoCep").style.display="block";
+  $("enderecoAuto").style.display="none";
+  fetch("https://viacep.com.br/ws/"+cep+"/json/").then(function(r){return r.json()}).then(function(j){
+    $("buscandoCep").style.display="none";
+    if(j.erro){endereco=null;$("enderecoAuto").textContent="CEP não encontrado — confira o número.";$("enderecoAuto").style.display="block";return}
+    endereco=j;
+    $("enderecoAuto").textContent=j.logradouro+", "+j.bairro+" — "+j.localidade+"/"+j.uf;
+    $("enderecoAuto").style.display="block";
+  }).catch(function(){
+    $("buscandoCep").style.display="none";
+    $("enderecoAuto").textContent="Não foi possível buscar o endereço agora.";
+    $("enderecoAuto").style.display="block";
+  });
+}
+$("cepDest2").addEventListener("input",function(){if(soDigitos(this.value).length===8)buscarCep()});
+
+function cpfValido(cpf){
+  cpf=soDigitos(cpf);if(cpf.length!==11||/^(\d)\1{10}$/.test(cpf))return false;
+  for(var t=9;t<11;t++){var s=0;for(var i=0;i<t;i++)s+=parseInt(cpf[i],10)*(t+1-i);var d=(s*10)%11;if(d===10)d=0;if(d!==parseInt(cpf[t],10))return false}
+  return true;
+}
+
+$("btnResumo").addEventListener("click",function(){
+  mostrarErro("erroDados","");
+  var nome=$("nomeDest").value.trim(), cpf=$("cpfDest").value, numeroCasa=$("numero").value.trim();
+  var produto=$("produto").value.trim(), valor=numero($("valorProduto").value), qtd=parseInt($("quantidade").value,10)||0;
+  if(!selecionada){mostrarErro("erroDados","Escolha uma opção de frete na cotação acima.");return}
+  if(!nome){mostrarErro("erroDados","Informe o nome do destinatário.");return}
+  if(!cpfValido(cpf)){mostrarErro("erroDados","Confira o CPF do destinatário.");return}
+  if(!endereco){mostrarErro("erroDados","Confira o CEP para o endereço preencher.");return}
+  if(!numeroCasa){mostrarErro("erroDados","Informe o número do endereço.");return}
+  if(!produto||!(valor>0)||!(qtd>0)){mostrarErro("erroDados","Informe produto, valor e quantidade.");return}
+  var declarado=valor*qtd;
+  var endTxt=endereco.logradouro+", "+numeroCasa+($("complemento").value.trim()?" - "+$("complemento").value.trim():"")+", "+endereco.bairro+" — "+endereco.localidade+"/"+endereco.uf+" · CEP "+$("cepDest2").value;
+  $("resumo").innerHTML=
+    "<div><span>Transportadora</span><b>"+selecionada.nome+"</b></div>"+
+    "<div><span>Frete</span><b>"+moeda(selecionada.preco)+" · "+selecionada.prazo_dias+(selecionada.prazo_dias===1?" dia útil":" dias úteis")+"</b></div>"+
+    "<div><span>Destinatário</span><b>"+nome+"</b></div>"+
+    "<div><span>Endereço</span><b>"+endTxt+"</b></div>"+
+    "<div><span>Produto</span><b>"+produto+" × "+qtd+"</b></div>"+
+    "<div><span>Valor declarado</span><b>"+moeda(declarado)+"</b></div>";
+  $("resumoSecao").classList.remove("oculto");
+  $("resumoSecao").scrollIntoView({behavior:"smooth"});
+  $("btnWhatsResumo").onclick=function(){
+    var msg="Olá! Cotei no Postaí Envios e quero concluir meu envio.\nTransportadora: "+selecionada.nome+" — "+moeda(selecionada.preco)+"\nDestinatário: "+nome+"\nEndereço: "+endTxt+"\nProduto: "+produto+" × "+qtd+" (valor declarado "+moeda(declarado)+")";
+    window.open("https://wa.me/"+WHATS+"?text="+encodeURIComponent(msg),"_blank");
+  };
+});
+
+$("btnInteresse").addEventListener("click",function(){
+  mostrarErro("erroInteresse","");
+  var nome=$("nomeLoja").value.trim(), whats=soDigitos($("whatsLoja").value);
+  if(!nome){mostrarErro("erroInteresse","Informe seu nome ou o nome da loja.");return}
+  if(whats.length<10){mostrarErro("erroInteresse","Confira seu WhatsApp com DDD.");return}
+  var msg="Olá! Sou "+nome+" e quero usar o Postaí Envios na minha loja. Meu WhatsApp é "+$("whatsLoja").value+".";
+  window.open("https://wa.me/"+WHATS+"?text="+encodeURIComponent(msg),"_blank");
+});
+</script>
+</body>
+</html>
