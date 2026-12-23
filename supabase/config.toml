@@ -1,0 +1,8 @@
+[functions.postai-cotacao]
+verify_jwt = false
+
+[functions.postai-etiqueta]
+verify_jwt = false
+
+[functions.postai-pagamento]
+verify_jwt = false
