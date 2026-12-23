@@ -1,0 +1,503 @@
+// Postaí Envios — pagamento Pix automático via Mercado Pago + liberação da etiqueta.
+// Segredos esperados (Edge Functions > Secrets no Supabase):
+//   MERCADOPAGO_ACCESS_TOKEN  — access token de PRODUÇÃO do Mercado Pago
+//   SUPERFRETE_TOKEN          — já usado pela cotação/etiqueta
+// Opcional: SUPERFRETE_AMBIENTE = "producao" (padrão) ou "sandbox".
+// SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são injetados automaticamente
+// nas Edge Functions; a service role NUNCA vai para o navegador.
+//
+// Fluxo: lojista paga o total (frete + taxa de 15%, mínimo R$ 2,00) no Pix
+// do Mercado Pago -> o MP avisa no webhook -> conferimos o pagamento direto
+// na API do MP (nunca confiamos no corpo do webhook) -> emitimos e pagamos
+// a etiqueta na SuperFrete com o saldo do dono -> PDF e rastreio liberados.
+// Comprovante/OCR foi descartado: print se falsifica; confirmação válida é
+// só a do Mercado Pago.
+//
+// No painel, esta função é criada com Verify JWT DESLIGADO: criar/status são
+// públicos (com rate limit e validação) e o webhook do MP não manda JWT.
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+const NOTIFICATION_URL =
+  "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-pagamento/webhook";
+
+// Taxa do dono (2026-12-22): 15% sobre o frete, mínimo R$ 2,00.
+const TAXA_PERCENTUAL = 0.15;
+const TAXA_MINIMA = 2.0;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+const texto = (v: unknown, max = 120) => String(v ?? "").trim().slice(0, max);
+const num = (v: unknown, min: number, max: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+const centavos = (v: number) => Math.round(v * 100);
+
+// Limite por IP em memória da instância (mesmo padrão das outras funções).
+const hits = new Map<string, number[]>();
+function rateLimited(chave: string, limite: number) {
+  const now = Date.now();
+  const list = (hits.get(chave) ?? []).filter((t) => now - t < 60_000);
+  list.push(now);
+  hits.set(chave, list);
+  return list.length > limite;
+}
+
+// ---------- Supabase (PostgREST com service role, só no servidor) ----------
+function sbConfig() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return url && key ? { url, key } : null;
+}
+
+async function sb(path: string, method: string, body?: unknown) {
+  const cfg = sbConfig();
+  if (!cfg) return { ok: false, status: 503, data: null as any };
+  const resp = await fetch(`${cfg.url}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: cfg.key,
+      Authorization: `Bearer ${cfg.key}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await resp.json().catch(() => null);
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+// ---------- SuperFrete ----------
+function sfConfig() {
+  const token = Deno.env.get("SUPERFRETE_TOKEN");
+  if (!token) return null;
+  const ambiente = (Deno.env.get("SUPERFRETE_AMBIENTE") || "producao").toLowerCase();
+  const base = ambiente === "sandbox"
+    ? "https://sandbox.superfrete.com"
+    : "https://api.superfrete.com";
+  return { token, ambiente, base };
+}
+
+async function superfrete(path: string, method: string, payload?: unknown) {
+  const cfg = sfConfig();
+  if (!cfg) return { ok: false, status: 503, data: null as any };
+  const resp = await fetch(`${cfg.base}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      "User-Agent": "PostaiEnvios/1.0 (josueappsantos@gmail.com)",
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => null);
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+// ---------- Mercado Pago ----------
+async function mercadoPago(path: string, method: string, payload?: unknown, idempotencyKey?: string) {
+  const token = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+  if (!token) return { ok: false, status: 503, data: null as any };
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+  if (idempotencyKey) headers["X-Idempotency-Key"] = idempotencyKey;
+  const resp = await fetch(`https://api.mercadopago.com${path}`, {
+    method,
+    headers,
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => null);
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+// ---------- Validação do envio (mesma da postai-etiqueta) ----------
+type Endereco = {
+  name: string;
+  address: string;
+  number: string;
+  district: string;
+  city: string;
+  state_abbr: string;
+  postal_code: string;
+};
+
+function montarEndereco(raw: any): Endereco | null {
+  if (!raw || typeof raw !== "object") return null;
+  const end: Endereco = {
+    name: texto(raw.name, 80),
+    address: texto(raw.address, 120),
+    number: texto(raw.number, 20),
+    district: texto(raw.district, 80),
+    city: texto(raw.city, 80),
+    state_abbr: texto(raw.state_abbr, 2).toUpperCase(),
+    postal_code: digitos(raw.postal_code),
+  };
+  if (!end.name || !end.address || !end.number || !end.district || !end.city) return null;
+  if (!/^[A-Z]{2}$/.test(end.state_abbr)) return null;
+  if (end.postal_code.length !== 8) return null;
+  return end;
+}
+
+type Envio = {
+  from: Endereco;
+  to: Endereco & { document: string; email?: string };
+  service: number;
+  products: { name: string; quantity: number; unitary_value: number }[];
+  volumes: { height: number; width: number; length: number; weight: number };
+  declarado: number;
+  emailLojista: string;
+};
+
+function validarEnvio(body: any): { envio: Envio } | { erro: string } {
+  const from = montarEndereco(body.from);
+  if (!from) return { erro: "Confira os dados do remetente: nome, endereço completo e CEP com 8 dígitos." };
+  const toBase = montarEndereco(body.to);
+  if (!toBase) return { erro: "Confira os dados do destinatário: nome, endereço completo e CEP com 8 dígitos." };
+
+  const documento = digitos(body.to?.document);
+  if (documento.length !== 11 && documento.length !== 14) {
+    return { erro: "Informe o CPF (11 dígitos) ou CNPJ (14 dígitos) do destinatário." };
+  }
+  const emailDest = texto(body.to?.email, 120);
+
+  // Serviços: 1 PAC, 2 SEDEX, 17 Mini Envios, 3 Jadlog, 31 Loggi.
+  const service = Number(body.service);
+  if (![1, 2, 17, 3, 31].includes(service)) {
+    return { erro: "Escolha uma transportadora válida na cotação." };
+  }
+
+  const produtoRaw = Array.isArray(body.products) ? body.products[0] : null;
+  const produtoNome = texto(produtoRaw?.name, 80);
+  const quantidade = num(produtoRaw?.quantity, 1, 1000);
+  const valorUnitario = num(produtoRaw?.unitary_value, 0.01, 3000);
+  if (!produtoNome || !quantidade || !Number.isInteger(quantidade) || !valorUnitario) {
+    return { erro: "Informe nome do produto, quantidade e valor." };
+  }
+
+  const vol = body.volumes ?? {};
+  const height = num(vol.height, 1, 100);
+  const width = num(vol.width, 1, 100);
+  const length = num(vol.length, 1, 100);
+  const weight = num(vol.weight, 0.01, 30);
+  if (!height || !width || !length || !weight) {
+    return { erro: "Peso até 30 kg e medidas até 100 cm por lado." };
+  }
+
+  // O Mercado Pago exige e-mail do pagador no Pix.
+  const emailLojista = texto(body.email_lojista, 120).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailLojista)) {
+    return { erro: "Informe um e-mail válido para o pagamento Pix." };
+  }
+
+  return {
+    envio: {
+      from,
+      to: { ...toBase, document: documento, ...(emailDest ? { email: emailDest } : {}) },
+      service,
+      products: [{ name: produtoNome, quantity: quantidade, unitary_value: valorUnitario }],
+      volumes: { height, width, length, weight },
+      declarado: Math.min(quantidade * valorUnitario, 3000),
+      emailLojista,
+    },
+  };
+}
+
+// Recota o frete no servidor: o valor que o navegador manda NÃO é confiável
+// (daria pra adulterar e pagar menos). O frete cobrado é o da SuperFrete
+// agora, para o serviço escolhido, com as mesmas medidas e valor declarado.
+async function recotarFrete(envio: Envio): Promise<number | null> {
+  const { ok, data } = await superfrete("/api/v0/calculator", "POST", {
+    from: { postal_code: envio.from.postal_code },
+    to: { postal_code: envio.to.postal_code },
+    services: String(envio.service),
+    options: {
+      own_hand: false,
+      receipt: false,
+      insurance_value: envio.declarado,
+      use_insurance_value: envio.declarado > 0,
+    },
+    package: envio.volumes,
+  });
+  if (!ok || !Array.isArray(data)) return null;
+  const opcao = data.find((o: any) => Number(o.id) === envio.service && !o.has_error);
+  const preco = Number(opcao?.price);
+  return Number.isFinite(preco) && preco > 0 ? preco : null;
+}
+
+function calcularConta(frete: number) {
+  // Taxa de 15% sobre o frete, mínimo R$ 2,00, arredondada pra cima em centavos.
+  const taxa = Math.ceil(Math.max(frete * TAXA_PERCENTUAL, TAXA_MINIMA) * 100) / 100;
+  const total = Math.round((frete + taxa) * 100) / 100;
+  return { frete: Math.round(frete * 100) / 100, taxa, total };
+}
+
+// ---------- Emissão da etiqueta após pagamento confirmado ----------
+// Mesma sequência da postai-etiqueta: criar (pending) -> pagar (checkout)
+// -> PDF. Qualquer falha vira pago_erro_emissao: o pagamento do lojista
+// fica registrado e o dono resolve na mão, sem perder o dinheiro.
+async function emitirEtiqueta(pedido: any): Promise<void> {
+  const envio: Envio = pedido.dados;
+  try {
+    const criada = await superfrete("/api/v0/cart", "POST", {
+      from: envio.from,
+      to: envio.to,
+      service: envio.service,
+      products: envio.products,
+      volumes: envio.volumes,
+      options: { insurance_value: envio.declarado, receipt: false, own_hand: false },
+      platform: "PostaiEnvios",
+    });
+    if (!criada.ok || !criada.data?.id) {
+      throw new Error("criar etiqueta: " + (criada.data?.message || `HTTP ${criada.status}`));
+    }
+    const etiquetaId = String(criada.data.id);
+    // Guarda o id já: se o checkout falhar (ex.: sem saldo), o dono paga
+    // esta mesma etiqueta depois, sem criar outra.
+    await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", { etiqueta_id: etiquetaId });
+
+    // Proteção: não pagar etiqueta mais cara que o total recebido do lojista
+    // (preço divergiu da cotação). Dono confere e resolve manual.
+    const precoEtiqueta = Number(criada.data.price);
+    if (Number.isFinite(precoEtiqueta) && centavos(precoEtiqueta) > centavos(Number(pedido.total))) {
+      throw new Error(
+        `preço da etiqueta (R$ ${precoEtiqueta}) acima do total recebido (R$ ${pedido.total})`,
+      );
+    }
+
+    const paga = await superfrete("/api/v0/checkout", "POST", { orders: [etiquetaId] });
+    if (!paga.ok) {
+      throw new Error("pagar etiqueta: " + (paga.data?.message || `HTTP ${paga.status}`));
+    }
+    const pedidoSf = Array.isArray(paga.data)
+      ? paga.data[0]
+      : (paga.data?.orders?.[0] ?? paga.data);
+    let tracking = pedidoSf?.tracking || null;
+
+    const impressa = await superfrete("/api/v0/tag/print", "POST", { orders: [etiquetaId] });
+    const pdfUrl = impressa.ok ? (impressa.data?.url || null) : null;
+
+    if (!tracking) {
+      const info = await superfrete(`/api/v0/order/info/${encodeURIComponent(etiquetaId)}`, "GET");
+      if (info.ok) tracking = info.data?.tracking || null;
+    }
+
+    await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+      status: "etiqueta_liberada",
+      etiqueta_id: etiquetaId,
+      tracking,
+      pdf_url: pdfUrl,
+      erro: pdfUrl ? null : "Etiqueta paga, mas o PDF não gerou na hora; dono reemite o PDF.",
+      liberado_em: new Date().toISOString(),
+    });
+  } catch (e) {
+    await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+      status: "pago_erro_emissao",
+      erro: String(e instanceof Error ? e.message : e).slice(0, 500),
+    }).catch(() => null);
+  }
+}
+
+// ---------- Webhook do Mercado Pago ----------
+// Não confiamos no corpo: buscamos o pagamento na API do MP com o token,
+// conferimos status, external_reference e valor contra o pedido gravado.
+async function tratarWebhook(req: Request) {
+  let paymentId = "";
+  try {
+    const url = new URL(req.url);
+    paymentId = texto(url.searchParams.get("data.id") || url.searchParams.get("id"), 40);
+    if (!paymentId && req.method === "POST") {
+      const corpo = await req.json().catch(() => null);
+      paymentId = texto(corpo?.data?.id ?? corpo?.id, 40);
+    }
+  } catch {
+    paymentId = "";
+  }
+  // Responde 200 mesmo sem id: notificação estranha não deve gerar retentativa infinita.
+  if (!/^\d+$/.test(paymentId)) return json({ ok: true });
+
+  const pagamento = await mercadoPago(`/v1/payments/${paymentId}`, "GET");
+  if (!pagamento.ok || !pagamento.data) return json({ ok: true });
+  const pg = pagamento.data;
+  if (pg.status !== "approved") return json({ ok: true });
+
+  const pedidoId = texto(pg.external_reference, 60);
+  if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return json({ ok: true });
+
+  const busca = await sb(`postai_pedidos?id=eq.${pedidoId}&select=*`, "GET");
+  const pedido = Array.isArray(busca.data) ? busca.data[0] : null;
+  if (!pedido) return json({ ok: true });
+
+  // Valor pago precisa bater com o total do pedido, centavo a centavo.
+  if (centavos(Number(pg.transaction_amount)) !== centavos(Number(pedido.total))) {
+    await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+      erro: `Valor pago (R$ ${pg.transaction_amount}) difere do total do pedido (R$ ${pedido.total}); conferir manual.`,
+    }).catch(() => null);
+    return json({ ok: true });
+  }
+
+  // Trava de idempotência: só quem virar o status de aguardando_pagamento
+  // para emitindo_etiqueta emite. Webhook repetido encontra outro status
+  // e não emite de novo.
+  const trava = await sb(
+    `postai_pedidos?id=eq.${pedido.id}&status=eq.aguardando_pagamento`,
+    "PATCH",
+    {
+      status: "emitindo_etiqueta",
+      mp_payment_id: paymentId,
+      pago_em: new Date().toISOString(),
+    },
+  );
+  const travado = Array.isArray(trava.data) && trava.data.length > 0;
+  if (!travado) return json({ ok: true });
+
+  // Emite já nesta chamada; erro de emissão fica registrado no pedido
+  // (pago_erro_emissao) e mesmo assim respondemos 200 ao MP.
+  await emitirEtiqueta({ ...pedido, status: "emitindo_etiqueta" });
+  return json({ ok: true });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  const url = new URL(req.url);
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
+
+  // Webhook do Mercado Pago: /postai-pagamento/webhook
+  if (url.pathname.endsWith("/webhook")) {
+    if (rateLimited(`webhook:${ip}`, 120)) return json({ ok: true });
+    return tratarWebhook(req);
+  }
+
+  if (req.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+
+  let body: Record<string, any>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ erro: "Dados inválidos." }, 400);
+  }
+  const acao = texto(body.acao, 20);
+
+  // Webhook também aceito como ação, por segurança de roteamento.
+  if (acao === "webhook") return tratarWebhook(req);
+
+  // ---------- status: polling do lojista, sem dados pessoais ----------
+  if (acao === "status") {
+    if (rateLimited(`status:${ip}`, 60)) {
+      return json({ erro: "Muitas consultas seguidas. Aguarde um pouco." }, 429);
+    }
+    const pedidoId = texto(body.pedido_id, 60);
+    if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return json({ erro: "Pedido não informado." }, 400);
+    const busca = await sb(
+      `postai_pedidos?id=eq.${pedidoId}&select=status,frete,taxa,total,tracking,pdf_url`,
+      "GET",
+    );
+    const pedido = Array.isArray(busca.data) ? busca.data[0] : null;
+    if (!pedido) return json({ erro: "Pedido não encontrado." }, 404);
+    const liberado = pedido.status === "etiqueta_liberada";
+    return json({
+      status: pedido.status,
+      frete: Number(pedido.frete),
+      taxa: Number(pedido.taxa),
+      total: Number(pedido.total),
+      // Rastreio e PDF só depois de liberado.
+      tracking: liberado ? pedido.tracking : null,
+      pdf_url: liberado ? pedido.pdf_url : null,
+    });
+  }
+
+  // ---------- criar: pedido + Pix do Mercado Pago ----------
+  if (acao === "criar") {
+    if (rateLimited(`criar:${ip}`, 10)) {
+      return json({ erro: "Muitas tentativas seguidas. Aguarde um minuto." }, 429);
+    }
+    if (!Deno.env.get("MERCADOPAGO_ACCESS_TOKEN") || !sfConfig() || !sbConfig()) {
+      return json(
+        { erro: "Pagamento automático ainda não configurado. Use o Pix manual abaixo.", configurado: false },
+        503,
+      );
+    }
+
+    const validado = validarEnvio(body);
+    if ("erro" in validado) return json({ erro: validado.erro }, 400);
+    const envio = validado.envio;
+
+    // Frete e conta calculados NO SERVIDOR; nada de total vindo do navegador.
+    const frete = await recotarFrete(envio);
+    if (frete === null) {
+      return json({ erro: "Não conseguimos confirmar o frete agora. Cote de novo e tente outra vez." }, 400);
+    }
+    const conta = calcularConta(frete);
+
+    const inserido = await sb("postai_pedidos", "POST", {
+      status: "aguardando_pagamento",
+      frete: conta.frete,
+      taxa: conta.taxa,
+      total: conta.total,
+      servico: envio.service,
+      dados: envio,
+    });
+    const pedido = Array.isArray(inserido.data) ? inserido.data[0] : null;
+    if (!inserido.ok || !pedido?.id) {
+      return json({ erro: "Não foi possível criar o pedido agora. Tente de novo em instantes." }, 502);
+    }
+
+    const expira = new Date(Date.now() + 30 * 60_000);
+    const expiraIso = expira.toISOString().replace("Z", "+00:00");
+    const pagamento = await mercadoPago(
+      "/v1/payments",
+      "POST",
+      {
+        transaction_amount: conta.total,
+        description: "Postai Envios - etiqueta",
+        payment_method_id: "pix",
+        payer: { email: envio.emailLojista },
+        external_reference: pedido.id,
+        notification_url: NOTIFICATION_URL,
+        date_of_expiration: expiraIso,
+      },
+      pedido.id, // X-Idempotency-Key: repetir a chamada não duplica cobrança
+    );
+
+    const transacao = pagamento.data?.point_of_interaction?.transaction_data;
+    if (!pagamento.ok || !transacao?.qr_code) {
+      await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+        status: "erro_pagamento",
+        erro: "Mercado Pago recusou a criação do Pix (HTTP " + pagamento.status + ").",
+      }).catch(() => null);
+      return json({ erro: "Não foi possível gerar o Pix agora. Tente de novo ou use o Pix manual abaixo." }, 502);
+    }
+
+    await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+      mp_payment_id: String(pagamento.data.id),
+    }).catch(() => null);
+
+    return json({
+      pedido_id: pedido.id,
+      frete: conta.frete,
+      taxa: conta.taxa,
+      total: conta.total,
+      pix_copia_e_cola: transacao.qr_code,
+      qr_code_base64: transacao.qr_code_base64 || null,
+      expira_em: pagamento.data.date_of_expiration || expiraIso,
+      status: "aguardando_pagamento",
+    });
+  }
+
+  return json({ erro: "Ação inválida." }, 400);
+});
