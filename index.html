@@ -50,6 +50,23 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 40p
 footer a{color:var(--verde);font-weight:600;text-decoration:none}
 .buscando{font-size:12.5px;color:var(--muted);margin-top:4px;display:none}
 .endereco-auto{font-size:13.5px;color:var(--verde);font-weight:600;margin-top:5px;display:none}
+.sucesso{background:#eef6f1;border:1px solid #b9d8c6;color:var(--verde2);border-radius:8px;padding:11px 13px;font-size:14.5px;margin-top:12px}
+.login-dono{border:1px solid var(--borda);border-radius:9px;padding:14px;margin-top:14px;background:#fbfaf6}
+.login-dono p{font-size:13.5px;color:var(--muted);margin-bottom:10px}
+h4.grupo{font-size:14.5px;margin:16px 0 10px;color:var(--verde2)}
+h4.grupo:first-of-type{margin-top:2px}
+.conta{margin-top:14px;border:1.5px solid var(--verde);border-radius:9px;padding:6px 14px;background:#eef6f1}
+.conta .total{font-size:17px}
+.conta .total b{color:var(--verde);font-size:19px}
+.pagamento{border:1px solid var(--borda);border-radius:9px;padding:14px;margin-top:14px;background:#fbfaf6}
+.pagamento h4{font-size:15.5px;color:var(--verde2);margin-bottom:6px}
+.pagamento p{font-size:13.5px;color:var(--muted);margin-bottom:10px}
+.pix-codigo{width:100%;font-family:monospace;font-size:12px;word-break:break-all;background:#fff;border:1px solid var(--borda);border-radius:7px;padding:10px;margin-bottom:10px;color:var(--texto)}
+.pix-chave{font-size:13px;color:var(--muted);margin-top:10px;word-break:break-all}
+.pix-chave b{color:var(--texto)}
+.area-dono{margin-top:18px;border-top:1px dashed var(--borda);padding-top:14px}
+.area-dono h4{font-size:14.5px;color:var(--verde2)}
+.area-dono .sub{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -92,6 +109,20 @@ footer a{color:var(--verde);font-weight:600;text-decoration:none}
   <section id="dados" class="oculto">
     <h3>2. Dados do envio</h3>
     <p class="sub">O endereço vem automático pelo CEP. Você só completa nome, CPF, número e o produto.</p>
+    <h4 class="grupo">Remetente (quem envia)</h4>
+    <div class="campo"><label for="nomeRem">Nome do remetente</label><input id="nomeRem" autocomplete="name" placeholder="Nome completo ou da loja"></div>
+    <div class="campo"><label for="docRem">CPF ou CNPJ do remetente (opcional)</label><input id="docRem" inputmode="numeric" placeholder="000.000.000-00" maxlength="18"></div>
+    <div class="campo">
+      <label for="cepRem">CEP de origem</label>
+      <input id="cepRem" inputmode="numeric" maxlength="9">
+      <div class="buscando" id="buscandoCepRem">Buscando endereço…</div>
+      <div class="endereco-auto" id="enderecoAutoRem"></div>
+    </div>
+    <div class="grid">
+      <div class="campo"><label for="numeroRem">Número</label><input id="numeroRem" inputmode="numeric" placeholder="123"></div>
+      <div class="campo"><label for="complementoRem">Complemento (opcional)</label><input id="complementoRem" placeholder="Loja, sala…"></div>
+    </div>
+    <h4 class="grupo">Destinatário (quem recebe)</h4>
     <div class="campo"><label for="nomeDest">Nome do destinatário</label><input id="nomeDest" autocomplete="name" placeholder="Nome completo"></div>
     <div class="campo"><label for="cpfDest">CPF do destinatário</label><input id="cpfDest" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div>
     <div class="campo">
@@ -115,10 +146,34 @@ footer a{color:var(--verde);font-weight:600;text-decoration:none}
 
   <section id="resumoSecao" class="oculto">
     <h3>3. Resumo do envio</h3>
-    <p class="sub">Confira antes de falar com a gente.</p>
+    <p class="sub">Confira os dados e pague para liberar sua etiqueta.</p>
     <div class="resumo" id="resumo"></div>
-    <div class="aviso"><strong>Emissão de etiqueta em liberação.</strong> A cotação já é real; a emissão e o pagamento da etiqueta dentro da plataforma estão sendo liberados. Fale com a gente no WhatsApp para concluir seu envio agora.</div>
-    <button id="btnWhatsResumo" type="button" style="margin-top:14px">Concluir pelo WhatsApp</button>
+    <div class="resumo conta" id="conta"></div>
+    <div class="pagamento" id="pagamento">
+      <h4>Pague para liberar sua etiqueta</h4>
+      <p>Pague o total no Pix, envie o comprovante no WhatsApp e a gente libera sua etiqueta para impressão. <strong>A etiqueta é emitida e liberada para impressão após a confirmação do pagamento.</strong></p>
+      <div class="pix-codigo" id="pixCodigo" aria-label="Código Pix copia e cola"></div>
+      <button id="btnCopiarPix" type="button">Copiar código Pix</button>
+      <div class="sucesso oculto" id="pixCopiado">Código Pix copiado. Cole no aplicativo do seu banco para pagar.</div>
+      <p class="pix-chave">Se preferir, pague direto na chave Pix: <b>7be329fc-8cc7-4d44-a8b1-306b9c0522c9</b><br>Recebedor: Josué Aparecido dos Santos — confira o nome e o valor antes de confirmar.</p>
+      <button id="btnComprovante" type="button" class="secundario" style="margin-top:12px">Já paguei — enviar comprovante no WhatsApp</button>
+    </div>
+    <div id="etiquetaArea" class="area-dono">
+      <h4>Área do dono — liberação da etiqueta</h4>
+      <p class="sub">Depois de confirmar o pagamento do lojista, o dono entra aqui para emitir, pagar com o saldo e liberar o PDF para impressão.</p>
+      <button id="btnEmitir" type="button" style="margin-top:14px">Emitir etiqueta</button>
+      <div class="login-dono oculto" id="loginDono">
+        <p>Emissão restrita ao dono da plataforma. Entre com seu login para criar a etiqueta — a senha não fica salva.</p>
+        <div class="campo"><label for="emailDono">E-mail</label><input id="emailDono" type="email" autocomplete="username" value="vendas.automacao.ai@gmail.com"></div>
+        <div class="campo"><label for="senhaDono">Senha</label><input id="senhaDono" type="password" autocomplete="current-password" placeholder="Sua senha"></div>
+        <button id="btnEntrarEmitir" type="button">Entrar e criar etiqueta</button>
+      </div>
+      <div class="erro" id="erroEtiqueta"></div>
+      <div class="sucesso oculto" id="sucessoEtiqueta"></div>
+      <button id="btnPagar" type="button" class="oculto" style="margin-top:14px">Pagar etiqueta</button>
+      <button id="btnBaixar" type="button" class="oculto" style="margin-top:14px">Baixar etiqueta (PDF)</button>
+    </div>
+    <button id="btnWhatsResumo" type="button" class="secundario" style="margin-top:14px">Concluir pelo WhatsApp</button>
   </section>
 
   <section id="interesse">
@@ -138,15 +193,78 @@ footer a{color:var(--verde);font-weight:600;text-decoration:none}
 
 <script>
 var API_COTACAO = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-cotacao";
+var API_ETIQUETA = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-etiqueta";
+var SUPABASE_AUTH = "https://cuxafsrnazhukrxxktkf.supabase.co/auth/v1/token?grant_type=password";
+// Cole aqui a anon key do projeto postai-envios (painel Supabase > Settings > API > anon public).
+// É uma chave pública, pode ficar na página. Sem ela, o login do dono não funciona.
+var SUPABASE_ANON_KEY = "sb_publishable_igo1xfkkcm3UJFcXfH2wHw_SMCFAy1G";
 var WHATS = "5511999099102";
-var selecionada = null, endereco = null;
+// Taxa do Postaí decidida pelo dono em 2026-12-22: 15% sobre o frete, mínimo R$ 2,00.
+var TAXA_PERCENTUAL = 0.15, TAXA_MINIMA = 2.00;
+var PIX_CHAVE = "7be329fc-8cc7-4d44-a8b1-306b9c0522c9";
+var PIX_RECEBEDOR = "JOSUE APARECIDO DOS SANTOS"; // sem acento, máx. 25 caracteres
+var PIX_CIDADE = "CARAPICUIBA"; // sem acento, máx. 15 caracteres
+var selecionada = null, endereco = null, enderecoRem = null;
+var sessaoDono = null; // só na memória da página, nunca salvo
+var etiquetaCriada = null, dadosEnvio = null;
+var contaAtual = null; // {frete, taxa, total, txid, pix} do resumo exibido
 
 function $(id){return document.getElementById(id)}
+function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
 function soDigitos(v){return (v||"").replace(/\D/g,"")}
 function numero(v){return parseFloat(String(v||"").replace(/\./g,"").replace(",","."))}
 function moeda(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
+
+/* ---------- Conta do lojista: frete + taxa Postaí ---------- */
+function calcularConta(frete){
+  // Taxa de 15% sobre o frete, mínimo R$ 2,00, arredondada pra cima em centavos.
+  var taxa = Math.ceil(Math.max(frete * TAXA_PERCENTUAL, TAXA_MINIMA) * 100) / 100;
+  var total = Math.round((frete + taxa) * 100) / 100;
+  return {frete:frete, taxa:taxa, total:total};
+}
+
+/* ---------- Pix copia e cola (BR Code EMV) ---------- */
+function campoEMV(id, valor){
+  var tam = String(valor.length);
+  if(tam.length < 2) tam = "0" + tam;
+  return id + tam + valor;
+}
+function crc16CCITT(texto){
+  // CRC16 CCITT-FALSE: polinômio 0x1021, valor inicial 0xFFFF.
+  var crc = 0xFFFF;
+  for(var i = 0; i < texto.length; i++){
+    crc ^= texto.charCodeAt(i) << 8;
+    for(var j = 0; j < 8; j++){
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+      crc &= 0xFFFF;
+    }
+  }
+  var hex = crc.toString(16).toUpperCase();
+  while(hex.length < 4) hex = "0" + hex;
+  return hex;
+}
+function gerarTxid(){
+  // Só alfanumérico, máx. 25 caracteres.
+  return ("POSTAI" + Date.now().toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 25);
+}
+function gerarPixCopiaECola(valor, txid){
+  var contaPix = campoEMV("00", "br.gov.bcb.pix") + campoEMV("01", PIX_CHAVE);
+  var adicional = campoEMV("05", txid);
+  var payload =
+    campoEMV("00", "01") +              // formato do payload
+    campoEMV("26", contaPix) +          // conta Pix (gui + chave)
+    campoEMV("52", "0000") +            // categoria do recebedor
+    campoEMV("53", "986") +             // moeda: BRL
+    campoEMV("54", valor.toFixed(2)) +  // valor
+    campoEMV("58", "BR") +              // país
+    campoEMV("59", PIX_RECEBEDOR.slice(0, 25)) +
+    campoEMV("60", PIX_CIDADE.slice(0, 15)) +
+    campoEMV("62", adicional) +         // txid
+    "6304";                             // CRC entra logo depois
+  return payload + crc16CCITT(payload);
+}
 function mascaraCep(el){el.addEventListener("input",function(){var d=soDigitos(el.value).slice(0,8);el.value=d.length>5?d.slice(0,5)+"-"+d.slice(5):d})}
-["cepOrigem","cepDestino","cepDest2"].forEach(function(id){mascaraCep($(id))});
+["cepOrigem","cepDestino","cepDest2","cepRem"].forEach(function(id){mascaraCep($(id))});
 $("cpfDest").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>9)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);else if(d.length>6)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6);else if(d.length>3)r=d.slice(0,3)+"."+d.slice(3);this.value=r});
 $("whatsLoja").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>6)r="("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);else if(d.length>2)r="("+d.slice(0,2)+") "+d.slice(2);this.value=r});
 
@@ -173,7 +291,7 @@ $("btnCotar").addEventListener("click",function(){
     }
     var html="<p class='sub' style='margin-bottom:10px'>Toque numa opção para continuar:</p>";
     opcoes.forEach(function(o,i){
-      html+="<div class='opcao' data-i='"+i+"' role='button' tabindex='0'><div><span class='nome'>"+o.nome+"</span>"+(i===0?"<span class='selo'>MENOR PREÇO</span>":"")+"<div class='prazo'>Prazo estimado: "+o.prazo_dias+(o.prazo_dias===1?" dia útil":" dias úteis")+"</div></div><div class='preco'>"+moeda(o.preco)+"</div></div>";
+      html+="<div class='opcao' data-i='"+i+"' role='button' tabindex='0'><div><span class='nome'>"+esc(o.nome)+"</span>"+(i===0?"<span class='selo'>MENOR PREÇO</span>":"")+"<div class='prazo'>Prazo estimado: "+o.prazo_dias+(o.prazo_dias===1?" dia útil":" dias úteis")+"</div></div><div class='preco'>"+moeda(o.preco)+"</div></div>";
     });
     $("resultados").innerHTML=html;
     Array.prototype.forEach.call(document.querySelectorAll(".opcao"),function(el){
@@ -182,8 +300,10 @@ $("btnCotar").addEventListener("click",function(){
         el.classList.add("selecionada");
         selecionada=opcoes[parseInt(el.getAttribute("data-i"),10)];
         $("cepDest2").value=$("cepDestino").value;
+        $("cepRem").value=$("cepOrigem").value;
         $("dados").classList.remove("oculto");
         buscarCep();
+        buscarCepRem();
         $("dados").scrollIntoView({behavior:"smooth"});
       });
     });
@@ -193,24 +313,28 @@ $("btnCotar").addEventListener("click",function(){
   });
 });
 
-function buscarCep(){
-  var cep=soDigitos($("cepDest2").value);
+function buscarCepGenerico(campoCep,buscandoId,autoId,guardar){
+  var cep=soDigitos($(campoCep).value);
   if(cep.length!==8)return;
-  $("buscandoCep").style.display="block";
-  $("enderecoAuto").style.display="none";
+  $(buscandoId).style.display="block";
+  $(autoId).style.display="none";
   fetch("https://viacep.com.br/ws/"+cep+"/json/").then(function(r){return r.json()}).then(function(j){
-    $("buscandoCep").style.display="none";
-    if(j.erro){endereco=null;$("enderecoAuto").textContent="CEP não encontrado — confira o número.";$("enderecoAuto").style.display="block";return}
-    endereco=j;
-    $("enderecoAuto").textContent=j.logradouro+", "+j.bairro+" — "+j.localidade+"/"+j.uf;
-    $("enderecoAuto").style.display="block";
+    $(buscandoId).style.display="none";
+    if(j.erro){guardar(null);$(autoId).textContent="CEP não encontrado — confira o número.";$(autoId).style.display="block";return}
+    guardar(j);
+    $(autoId).textContent=j.logradouro+", "+j.bairro+" — "+j.localidade+"/"+j.uf;
+    $(autoId).style.display="block";
   }).catch(function(){
-    $("buscandoCep").style.display="none";
-    $("enderecoAuto").textContent="Não foi possível buscar o endereço agora.";
-    $("enderecoAuto").style.display="block";
+    $(buscandoId).style.display="none";
+    guardar(null);
+    $(autoId).textContent="Não foi possível buscar o endereço agora.";
+    $(autoId).style.display="block";
   });
 }
+function buscarCep(){buscarCepGenerico("cepDest2","buscandoCep","enderecoAuto",function(j){endereco=j})}
+function buscarCepRem(){buscarCepGenerico("cepRem","buscandoCepRem","enderecoAutoRem",function(j){enderecoRem=j})}
 $("cepDest2").addEventListener("input",function(){if(soDigitos(this.value).length===8)buscarCep()});
+$("cepRem").addEventListener("input",function(){if(soDigitos(this.value).length===8)buscarCepRem()});
 
 function cpfValido(cpf){
   cpf=soDigitos(cpf);if(cpf.length!==11||/^(\d)\1{10}$/.test(cpf))return false;
@@ -220,29 +344,219 @@ function cpfValido(cpf){
 
 $("btnResumo").addEventListener("click",function(){
   mostrarErro("erroDados","");
+  var nomeRem=$("nomeRem").value.trim(), docRem=soDigitos($("docRem").value), numeroRem=$("numeroRem").value.trim();
   var nome=$("nomeDest").value.trim(), cpf=$("cpfDest").value, numeroCasa=$("numero").value.trim();
   var produto=$("produto").value.trim(), valor=numero($("valorProduto").value), qtd=parseInt($("quantidade").value,10)||0;
   if(!selecionada){mostrarErro("erroDados","Escolha uma opção de frete na cotação acima.");return}
+  if(!nomeRem){mostrarErro("erroDados","Informe o nome do remetente.");return}
+  if(docRem && docRem.length!==11 && docRem.length!==14){mostrarErro("erroDados","Confira o CPF ou CNPJ do remetente (ou deixe em branco).");return}
+  if(!enderecoRem){mostrarErro("erroDados","Confira o CEP de origem para o endereço do remetente preencher.");return}
+  if(!numeroRem){mostrarErro("erroDados","Informe o número do endereço do remetente.");return}
   if(!nome){mostrarErro("erroDados","Informe o nome do destinatário.");return}
   if(!cpfValido(cpf)){mostrarErro("erroDados","Confira o CPF do destinatário.");return}
   if(!endereco){mostrarErro("erroDados","Confira o CEP para o endereço preencher.");return}
   if(!numeroCasa){mostrarErro("erroDados","Informe o número do endereço.");return}
   if(!produto||!(valor>0)||!(qtd>0)){mostrarErro("erroDados","Informe produto, valor e quantidade.");return}
   var declarado=valor*qtd;
-  var endTxt=endereco.logradouro+", "+numeroCasa+($("complemento").value.trim()?" - "+$("complemento").value.trim():"")+", "+endereco.bairro+" — "+endereco.localidade+"/"+endereco.uf+" · CEP "+$("cepDest2").value;
+  var complRem=$("complementoRem").value.trim(), compl=$("complemento").value.trim();
+  var endRemTxt=enderecoRem.logradouro+", "+numeroRem+(complRem?" - "+complRem:"")+", "+enderecoRem.bairro+" — "+enderecoRem.localidade+"/"+enderecoRem.uf+" · CEP "+$("cepRem").value;
+  var endTxt=endereco.logradouro+", "+numeroCasa+(compl?" - "+compl:"")+", "+endereco.bairro+" — "+endereco.localidade+"/"+endereco.uf+" · CEP "+$("cepDest2").value;
   $("resumo").innerHTML=
-    "<div><span>Transportadora</span><b>"+selecionada.nome+"</b></div>"+
-    "<div><span>Frete</span><b>"+moeda(selecionada.preco)+" · "+selecionada.prazo_dias+(selecionada.prazo_dias===1?" dia útil":" dias úteis")+"</b></div>"+
-    "<div><span>Destinatário</span><b>"+nome+"</b></div>"+
-    "<div><span>Endereço</span><b>"+endTxt+"</b></div>"+
-    "<div><span>Produto</span><b>"+produto+" × "+qtd+"</b></div>"+
+    "<div><span>Transportadora</span><b>"+esc(selecionada.nome)+"</b></div>"+
+    "<div><span>Frete cotado</span><b>"+moeda(selecionada.preco)+" · "+selecionada.prazo_dias+(selecionada.prazo_dias===1?" dia útil":" dias úteis")+"</b></div>"+
+    "<div><span>Remetente</span><b>"+esc(nomeRem)+"</b></div>"+
+    "<div><span>Origem</span><b>"+esc(endRemTxt)+"</b></div>"+
+    "<div><span>Destinatário</span><b>"+esc(nome)+"</b></div>"+
+    "<div><span>Destino</span><b>"+esc(endTxt)+"</b></div>"+
+    "<div><span>Produto</span><b>"+esc(produto)+" × "+qtd+"</b></div>"+
     "<div><span>Valor declarado</span><b>"+moeda(declarado)+"</b></div>";
+  // Conta transparente: frete + taxa Postaí (15%, mínimo R$ 2,00) = total no Pix.
+  contaAtual = calcularConta(selecionada.preco);
+  contaAtual.txid = gerarTxid();
+  contaAtual.pix = gerarPixCopiaECola(contaAtual.total, contaAtual.txid);
+  $("conta").innerHTML=
+    "<div><span>Frete</span><b>"+moeda(contaAtual.frete)+"</b></div>"+
+    "<div><span>Taxa Postaí (15%)</span><b>"+moeda(contaAtual.taxa)+"</b></div>"+
+    "<div class='total'><span>Total a pagar</span><b>"+moeda(contaAtual.total)+"</b></div>";
+  $("pixCodigo").textContent = contaAtual.pix;
+  $("pixCopiado").classList.add("oculto");
+  $("btnCopiarPix").textContent = "Copiar código Pix";
+  // Guarda os dados validados para a emissão (caixa da cotação quando existir).
+  var caixa=(selecionada.caixa&&selecionada.caixa.dimensions)?selecionada.caixa:null;
+  dadosEnvio={
+    from:{name:nomeRem,address:enderecoRem.logradouro,number:numeroRem+(complRem?" "+complRem:""),district:enderecoRem.bairro,city:enderecoRem.localidade,state_abbr:enderecoRem.uf,postal_code:soDigitos($("cepRem").value)},
+    to:{name:nome,address:endereco.logradouro,number:numeroCasa+(compl?" "+compl:""),district:endereco.bairro,city:endereco.localidade,state_abbr:endereco.uf,postal_code:soDigitos($("cepDest2").value),document:soDigitos(cpf)},
+    service:selecionada.servico_id,
+    products:[{name:produto,quantity:qtd,unitary_value:valor}],
+    volumes:caixa?{
+      height:Number(caixa.dimensions.height),width:Number(caixa.dimensions.width),
+      length:Number(caixa.dimensions.length),weight:Number(caixa.weight)
+    }:{
+      height:numero($("altura").value),width:numero($("largura").value),
+      length:numero($("comprimento").value),weight:numero($("peso").value)
+    }
+  };
+  etiquetaCriada=null;
+  reiniciarEtiqueta();
   $("resumoSecao").classList.remove("oculto");
   $("resumoSecao").scrollIntoView({behavior:"smooth"});
   $("btnWhatsResumo").onclick=function(){
-    var msg="Olá! Cotei no Postaí Envios e quero concluir meu envio.\nTransportadora: "+selecionada.nome+" — "+moeda(selecionada.preco)+"\nDestinatário: "+nome+"\nEndereço: "+endTxt+"\nProduto: "+produto+" × "+qtd+" (valor declarado "+moeda(declarado)+")";
+    var msg="Olá! Cotei no Postaí Envios e quero concluir meu envio.\nTransportadora: "+selecionada.nome+" — frete "+moeda(contaAtual.frete)+" + taxa "+moeda(contaAtual.taxa)+" = total "+moeda(contaAtual.total)+"\nRemetente: "+nomeRem+"\nDestinatário: "+nome+"\nEndereço: "+endTxt+"\nProduto: "+produto+" × "+qtd+" (valor declarado "+moeda(declarado)+")\nCódigo do pagamento: "+contaAtual.txid;
     window.open("https://wa.me/"+WHATS+"?text="+encodeURIComponent(msg),"_blank");
   };
+  $("btnComprovante").onclick=function(){
+    var msg="Olá! Já paguei o Pix do meu envio no Postaí Envios e vou mandar o comprovante aqui.\nTransportadora: "+selecionada.nome+"\nFrete: "+moeda(contaAtual.frete)+" · Taxa Postaí: "+moeda(contaAtual.taxa)+" · Total pago: "+moeda(contaAtual.total)+"\nDestinatário: "+nome+" — "+endereco.localidade+"/"+endereco.uf+"\nCódigo do pagamento: "+contaAtual.txid+"\nPode liberar minha etiqueta para impressão, por favor?";
+    window.open("https://wa.me/"+WHATS+"?text="+encodeURIComponent(msg),"_blank");
+  };
+});
+
+$("btnCopiarPix").addEventListener("click",function(){
+  if(!contaAtual||!contaAtual.pix)return;
+  var btn=this;
+  function feito(){
+    btn.textContent="Código Pix copiado ✓";
+    $("pixCopiado").classList.remove("oculto");
+  }
+  function manual(){
+    // Sem permissão de área de transferência: seleciona o código pra copiar na mão.
+    var sel=window.getSelection(), faixa=document.createRange();
+    faixa.selectNodeContents($("pixCodigo"));
+    sel.removeAllRanges();sel.addRange(faixa);
+    btn.textContent="Código selecionado — toque em copiar";
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(contaAtual.pix).then(feito).catch(manual);
+  }else{
+    manual();
+  }
+});
+
+/* ---------- Emissão de etiqueta (dono) ---------- */
+function reiniciarEtiqueta(){
+  mostrarErro("erroEtiqueta","");
+  $("sucessoEtiqueta").classList.add("oculto");
+  $("sucessoEtiqueta").textContent="";
+  $("btnEmitir").classList.remove("oculto");
+  $("btnEmitir").disabled=false;
+  $("btnEmitir").textContent="Emitir etiqueta";
+  $("loginDono").classList.add("oculto");
+  $("btnPagar").classList.add("oculto");
+  $("btnBaixar").classList.add("oculto");
+}
+function sucessoEtiqueta(msg){
+  var e=$("sucessoEtiqueta");e.textContent=msg;e.classList.remove("oculto");
+}
+function chamarEtiqueta(corpo){
+  return fetch(API_ETIQUETA,{method:"POST",headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+sessaoDono,
+    "apikey":SUPABASE_ANON_KEY
+  },body:JSON.stringify(corpo)}).then(function(r){
+    return r.json().then(function(j){return{ok:r.ok,j:j}});
+  });
+}
+
+$("btnEmitir").addEventListener("click",function(){
+  mostrarErro("erroEtiqueta","");
+  if(!dadosEnvio){mostrarErro("erroEtiqueta","Confira os dados do envio e toque em Ver resumo primeiro.");return}
+  if(!SUPABASE_ANON_KEY){
+    mostrarErro("erroEtiqueta","Emissão ainda não configurada nesta página: falta colar a chave pública (anon key) do Supabase no código. Por enquanto, conclua pelo WhatsApp.");
+    return;
+  }
+  if(sessaoDono){criarEtiqueta();return}
+  $("loginDono").classList.remove("oculto");
+  $("senhaDono").focus();
+});
+
+$("btnEntrarEmitir").addEventListener("click",function(){
+  mostrarErro("erroEtiqueta","");
+  var email=$("emailDono").value.trim(), senha=$("senhaDono").value;
+  if(!email||!senha){mostrarErro("erroEtiqueta","Informe e-mail e senha do dono.");return}
+  var btn=this;btn.disabled=true;btn.textContent="Entrando…";
+  fetch(SUPABASE_AUTH,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},
+    body:JSON.stringify({email:email,password:senha})})
+  .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+  .then(function(res){
+    btn.disabled=false;btn.textContent="Entrar e criar etiqueta";
+    $("senhaDono").value="";
+    if(!res.ok||!res.j.access_token){
+      mostrarErro("erroEtiqueta","Login não aceito. Confira e-mail e senha do dono.");
+      return;
+    }
+    sessaoDono=res.j.access_token; // só na memória; some ao fechar a página
+    $("loginDono").classList.add("oculto");
+    criarEtiqueta();
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Entrar e criar etiqueta";
+    $("senhaDono").value="";
+    mostrarErro("erroEtiqueta","Sem conexão para entrar agora. Tente de novo em instantes.");
+  });
+});
+
+function criarEtiqueta(){
+  mostrarErro("erroEtiqueta","");
+  var btn=$("btnEmitir");btn.disabled=true;btn.textContent="Criando etiqueta…";
+  var corpo=Object.assign({acao:"criar"},dadosEnvio);
+  chamarEtiqueta(corpo).then(function(res){
+    btn.disabled=false;btn.textContent="Emitir etiqueta";
+    if(!res.ok||!res.j.id){
+      if(res.j&&/acesso restrito/i.test(res.j.erro||""))sessaoDono=null;
+      mostrarErro("erroEtiqueta",(res.j&&res.j.erro)||"Não foi possível criar a etiqueta agora.");
+      return;
+    }
+    etiquetaCriada=res.j;
+    btn.classList.add("oculto");
+    var preco=res.j.preco;
+    sucessoEtiqueta("Etiqueta criada, ainda sem cobrança. Preço final: "+(preco?moeda(preco):"a confirmar")+". Confira e pague para liberar a postagem.");
+    var bp=$("btnPagar");
+    bp.textContent="Pagar etiqueta de "+(preco?moeda(preco):"valor a confirmar")+" com saldo";
+    bp.classList.remove("oculto");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Emitir etiqueta";
+    mostrarErro("erroEtiqueta","Sem conexão com a emissão agora. Tente de novo em instantes.");
+  });
+}
+
+$("btnPagar").addEventListener("click",function(){
+  if(!etiquetaCriada)return;
+  var preco=etiquetaCriada.preco;
+  var ok=confirm("Pagar a etiqueta de "+(preco?moeda(preco):"valor a confirmar")+"?\n\nO valor será debitado do saldo da carteira SuperFrete. Essa cobrança não é desfeita por aqui.");
+  if(!ok)return;
+  mostrarErro("erroEtiqueta","");
+  var btn=this;btn.disabled=true;btn.textContent="Pagando…";
+  chamarEtiqueta({acao:"pagar",id:etiquetaCriada.id}).then(function(res){
+    btn.disabled=false;
+    if(!res.ok){
+      btn.textContent="Pagar etiqueta de "+(preco?moeda(preco):"valor a confirmar")+" com saldo";
+      mostrarErro("erroEtiqueta",(res.j&&res.j.erro)||"Não foi possível pagar agora.");
+      return;
+    }
+    btn.classList.add("oculto");
+    var rastreio=res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"";
+    sucessoEtiqueta("Etiqueta paga e liberada para postagem."+rastreio+" Baixe o PDF, imprima e cole na caixa.");
+    $("btnBaixar").classList.remove("oculto");
+  }).catch(function(){
+    btn.disabled=false;
+    btn.textContent="Pagar etiqueta de "+(preco?moeda(preco):"valor a confirmar")+" com saldo";
+    mostrarErro("erroEtiqueta","Sem conexão para pagar agora. Confira antes de tentar de novo para não pagar duas vezes.");
+  });
+});
+
+$("btnBaixar").addEventListener("click",function(){
+  if(!etiquetaCriada)return;
+  mostrarErro("erroEtiqueta","");
+  var btn=this;btn.disabled=true;btn.textContent="Gerando PDF…";
+  chamarEtiqueta({acao:"imprimir",id:etiquetaCriada.id}).then(function(res){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    if(!res.ok||!res.j.url){
+      mostrarErro("erroEtiqueta",(res.j&&res.j.erro)||"Não foi possível gerar o PDF agora.");
+      return;
+    }
+    window.open(res.j.url,"_blank");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    mostrarErro("erroEtiqueta","Sem conexão para gerar o PDF agora. Tente de novo em instantes.");
+  });
 });
 
 $("btnInteresse").addEventListener("click",function(){
