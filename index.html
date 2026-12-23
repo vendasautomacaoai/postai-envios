@@ -64,6 +64,10 @@ h4.grupo:first-of-type{margin-top:2px}
 .pix-codigo{width:100%;font-family:monospace;font-size:12px;word-break:break-all;background:#fff;border:1px solid var(--borda);border-radius:7px;padding:10px;margin-bottom:10px;color:var(--texto)}
 .pix-chave{font-size:13px;color:var(--muted);margin-top:10px;word-break:break-all}
 .pix-chave b{color:var(--texto)}
+.qr-pix{display:block;width:220px;max-width:70%;margin:12px auto;border:1px solid var(--borda);border-radius:9px;background:#fff;padding:8px}
+.aguardando{text-align:center;font-weight:700;color:var(--verde2);margin:10px 0}
+.manual-pix{margin-top:16px;border-top:1px dashed var(--borda);padding-top:14px}
+.manual-pix h4{font-size:14.5px}
 .area-dono{margin-top:18px;border-top:1px dashed var(--borda);padding-top:14px}
 .area-dono h4{font-size:14.5px;color:var(--verde2)}
 .area-dono .sub{margin-bottom:0}
@@ -150,13 +154,28 @@ h4.grupo:first-of-type{margin-top:2px}
     <div class="resumo" id="resumo"></div>
     <div class="resumo conta" id="conta"></div>
     <div class="pagamento" id="pagamento">
-      <h4>Pague para liberar sua etiqueta</h4>
-      <p>Pague o total no Pix, envie o comprovante no WhatsApp e a gente libera sua etiqueta para impressão. <strong>A etiqueta é emitida e liberada para impressão após a confirmação do pagamento.</strong></p>
-      <div class="pix-codigo" id="pixCodigo" aria-label="Código Pix copia e cola"></div>
-      <button id="btnCopiarPix" type="button">Copiar código Pix</button>
-      <div class="sucesso oculto" id="pixCopiado">Código Pix copiado. Cole no aplicativo do seu banco para pagar.</div>
-      <p class="pix-chave">Se preferir, pague direto na chave Pix: <b>7be329fc-8cc7-4d44-a8b1-306b9c0522c9</b><br>Recebedor: Josué Aparecido dos Santos — confira o nome e o valor antes de confirmar.</p>
-      <button id="btnComprovante" type="button" class="secundario" style="margin-top:12px">Já paguei — enviar comprovante no WhatsApp</button>
+      <h4>Pague com Pix e libere sua etiqueta na hora</h4>
+      <p>Pague o total no Pix e a etiqueta é emitida e liberada para impressão <strong>automaticamente</strong>, assim que o pagamento for confirmado. Sem precisar enviar comprovante.</p>
+      <div class="campo"><label for="emailLojista">Seu e-mail (para o pagamento Pix)</label><input id="emailLojista" type="email" autocomplete="email" placeholder="voce@exemplo.com"></div>
+      <button id="btnPagarPixAuto" type="button">Pagar com Pix e liberar etiqueta</button>
+      <div class="erro" id="erroPixAuto"></div>
+      <div id="pixAutoArea" class="oculto">
+        <img id="qrPixAuto" class="qr-pix oculto" alt="QR Code Pix para pagamento">
+        <div class="pix-codigo" id="pixAutoCodigo" aria-label="Código Pix copia e cola"></div>
+        <button id="btnCopiarPixAuto" type="button" class="secundario">Copiar código Pix</button>
+        <div class="aguardando" id="aguardandoPix">Aguardando pagamento… assim que cair, sua etiqueta libera aqui nesta tela.</div>
+      </div>
+      <div class="sucesso oculto" id="sucessoPixAuto"></div>
+      <button id="btnBaixarAuto" type="button" class="oculto" style="margin-top:12px">Baixar etiqueta (PDF)</button>
+      <div class="manual-pix">
+        <h4>Prefere pagar manual?</h4>
+        <p>Pague o total no Pix abaixo e envie o comprovante no WhatsApp. <strong>A etiqueta é emitida e liberada para impressão após a confirmação do pagamento.</strong></p>
+        <div class="pix-codigo" id="pixCodigo" aria-label="Código Pix copia e cola"></div>
+        <button id="btnCopiarPix" type="button" class="secundario">Copiar código Pix</button>
+        <div class="sucesso oculto" id="pixCopiado">Código Pix copiado. Cole no aplicativo do seu banco para pagar.</div>
+        <p class="pix-chave">Se preferir, pague direto na chave Pix: <b>7be329fc-8cc7-4d44-a8b1-306b9c0522c9</b><br>Recebedor: Josué Aparecido dos Santos — confira o nome e o valor antes de confirmar.</p>
+        <button id="btnComprovante" type="button" class="secundario" style="margin-top:12px">Já paguei — enviar comprovante no WhatsApp</button>
+      </div>
     </div>
     <div id="etiquetaArea" class="area-dono">
       <h4>Área do dono — liberação da etiqueta</h4>
@@ -194,6 +213,7 @@ h4.grupo:first-of-type{margin-top:2px}
 <script>
 var API_COTACAO = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-cotacao";
 var API_ETIQUETA = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-etiqueta";
+var API_PAGAMENTO = "https://cuxafsrnazhukrxxktkf.supabase.co/functions/v1/postai-pagamento";
 var SUPABASE_AUTH = "https://cuxafsrnazhukrxxktkf.supabase.co/auth/v1/token?grant_type=password";
 // Cole aqui a anon key do projeto postai-envios (painel Supabase > Settings > API > anon public).
 // É uma chave pública, pode ficar na página. Sem ela, o login do dono não funciona.
@@ -398,6 +418,7 @@ $("btnResumo").addEventListener("click",function(){
   };
   etiquetaCriada=null;
   reiniciarEtiqueta();
+  reiniciarPixAuto();
   $("resumoSecao").classList.remove("oculto");
   $("resumoSecao").scrollIntoView({behavior:"smooth"});
   $("btnWhatsResumo").onclick=function(){
@@ -429,6 +450,112 @@ $("btnCopiarPix").addEventListener("click",function(){
   }else{
     manual();
   }
+});
+
+/* ---------- Pagamento Pix automático (Mercado Pago) ---------- */
+var pedidoAuto=null, pollingPix=null, pdfAuto=null;
+function pararPollingPix(){if(pollingPix){clearInterval(pollingPix);pollingPix=null}}
+function reiniciarPixAuto(){
+  pararPollingPix();
+  pedidoAuto=null;pdfAuto=null;
+  mostrarErro("erroPixAuto","");
+  $("pixAutoArea").classList.add("oculto");
+  $("sucessoPixAuto").classList.add("oculto");
+  $("sucessoPixAuto").textContent="";
+  $("btnBaixarAuto").classList.add("oculto");
+  var btn=$("btnPagarPixAuto");
+  btn.disabled=false;btn.textContent="Pagar com Pix e liberar etiqueta";
+  btn.classList.remove("oculto");
+}
+function chamarPagamento(corpo){
+  return fetch(API_PAGAMENTO,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)})
+    .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})});
+}
+$("btnPagarPixAuto").addEventListener("click",function(){
+  mostrarErro("erroPixAuto","");
+  if(!dadosEnvio||!contaAtual){mostrarErro("erroPixAuto","Confira os dados do envio e toque em Ver resumo primeiro.");return}
+  var email=$("emailLojista").value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){mostrarErro("erroPixAuto","Informe um e-mail válido para o pagamento Pix.");return}
+  var btn=this;btn.disabled=true;btn.textContent="Gerando Pix…";
+  var corpo=Object.assign({acao:"criar",email_lojista:email},dadosEnvio);
+  chamarPagamento(corpo).then(function(res){
+    btn.disabled=false;btn.textContent="Pagar com Pix e liberar etiqueta";
+    if(!res.ok||!res.j.pedido_id){
+      // Sem token configurado ou falha: aviso honesto, Pix manual continua valendo.
+      mostrarErro("erroPixAuto",(res.j&&res.j.erro)||"Pagamento automático indisponível agora. Use o Pix manual abaixo.");
+      return;
+    }
+    pedidoAuto=res.j;
+    // Total final vem do servidor (frete recotado lá); atualiza a conta na tela.
+    $("conta").innerHTML=
+      "<div><span>Frete</span><b>"+moeda(res.j.frete)+"</b></div>"+
+      "<div><span>Taxa Postaí (15%)</span><b>"+moeda(res.j.taxa)+"</b></div>"+
+      "<div class='total'><span>Total a pagar</span><b>"+moeda(res.j.total)+"</b></div>";
+    if(res.j.qr_code_base64){
+      $("qrPixAuto").src="data:image/png;base64,"+res.j.qr_code_base64;
+      $("qrPixAuto").classList.remove("oculto");
+    }else{
+      $("qrPixAuto").classList.add("oculto");
+    }
+    $("pixAutoCodigo").textContent=res.j.pix_copia_e_cola;
+    $("btnCopiarPixAuto").textContent="Copiar código Pix";
+    $("aguardandoPix").textContent="Aguardando pagamento de "+moeda(res.j.total)+"… assim que cair, sua etiqueta libera aqui nesta tela. O Pix vale por 30 minutos.";
+    $("pixAutoArea").classList.remove("oculto");
+    btn.classList.add("oculto");
+    $("pixAutoArea").scrollIntoView({behavior:"smooth"});
+    acompanharPedido();
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Pagar com Pix e liberar etiqueta";
+    mostrarErro("erroPixAuto","Sem conexão com o pagamento agora. Tente de novo ou use o Pix manual abaixo.");
+  });
+});
+$("btnCopiarPixAuto").addEventListener("click",function(){
+  if(!pedidoAuto||!pedidoAuto.pix_copia_e_cola)return;
+  var btn=this;
+  function manual(){
+    var sel=window.getSelection(), faixa=document.createRange();
+    faixa.selectNodeContents($("pixAutoCodigo"));
+    sel.removeAllRanges();sel.addRange(faixa);
+    btn.textContent="Código selecionado — toque em copiar";
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(pedidoAuto.pix_copia_e_cola)
+      .then(function(){btn.textContent="Código Pix copiado ✓"}).catch(manual);
+  }else{manual()}
+});
+function acompanharPedido(){
+  pararPollingPix();
+  var tentativas=0; // a cada 5s, por até ~10 minutos
+  pollingPix=setInterval(function(){
+    tentativas++;
+    if(tentativas>120){
+      pararPollingPix();
+      $("aguardandoPix").textContent="Ainda não confirmamos o pagamento. Se você já pagou, chama a gente no WhatsApp que liberamos sua etiqueta.";
+      return;
+    }
+    chamarPagamento({acao:"status",pedido_id:pedidoAuto.pedido_id}).then(function(res){
+      if(!res.ok)return;
+      if(res.j.status==="etiqueta_liberada"){
+        pararPollingPix();
+        $("pixAutoArea").classList.add("oculto");
+        var rastreio=res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"";
+        var s=$("sucessoPixAuto");
+        s.textContent="Pagamento confirmado e etiqueta liberada!"+rastreio+" Baixe o PDF, imprima e cole na caixa.";
+        s.classList.remove("oculto");
+        pdfAuto=res.j.pdf_url;
+        if(pdfAuto)$("btnBaixarAuto").classList.remove("oculto");
+        s.scrollIntoView({behavior:"smooth"});
+      }else if(res.j.status==="pago_erro_emissao"){
+        pararPollingPix();
+        $("aguardandoPix").textContent="Pagamento confirmado! A etiqueta está sendo liberada pela nossa equipe — chama no WhatsApp (11) 99909-9102 que enviamos o PDF.";
+      }else if(res.j.status==="emitindo_etiqueta"){
+        $("aguardandoPix").textContent="Pagamento confirmado! Emitindo sua etiqueta…";
+      }
+    }).catch(function(){/* falha de rede no polling: tenta de novo no próximo ciclo */});
+  },5000);
+}
+$("btnBaixarAuto").addEventListener("click",function(){
+  if(pdfAuto)window.open(pdfAuto,"_blank");
 });
 
 /* ---------- Emissão de etiqueta (dono) ---------- */
