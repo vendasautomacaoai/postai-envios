@@ -191,7 +191,7 @@ h4.grupo:first-of-type{margin-top:2px}
       <button id="btnEmitir" type="button" style="margin-top:14px">Emitir etiqueta</button>
       <div class="login-dono oculto" id="loginDono">
         <p>Emissão restrita ao dono da plataforma. Entre com seu login para criar a etiqueta — a senha não fica salva.</p>
-        <div class="campo"><label for="emailDono">E-mail</label><input id="emailDono" type="email" autocomplete="username" value="vendas.automacao.ai@gmail.com"></div>
+        <div class="campo"><label for="emailDono">E-mail</label><input id="emailDono" type="email" autocomplete="username" placeholder="Seu e-mail"></div>
         <div class="campo"><label for="senhaDono">Senha</label><input id="senhaDono" type="password" autocomplete="current-password" placeholder="Sua senha"></div>
         <button id="btnEntrarEmitir" type="button">Entrar e criar etiqueta</button>
       </div>
@@ -274,8 +274,12 @@ function crc16CCITT(texto){
   return hex;
 }
 function gerarTxid(){
-  // Só alfanumérico, máx. 25 caracteres.
-  return ("POSTAI" + Date.now().toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 25);
+  // Aleatório de verdade (crypto), só alfanumérico, máx. 25 caracteres.
+  var bytes=new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  var hex="";
+  for(var i=0;i<bytes.length;i++){hex+=("0"+bytes[i].toString(16)).slice(-2)}
+  return ("POSTAI"+hex).toUpperCase().slice(0,25);
 }
 function gerarPixCopiaECola(valor, txid){
   var contaPix = campoEMV("00", "br.gov.bcb.pix") + campoEMV("01", PIX_CHAVE);
@@ -480,11 +484,11 @@ $("btnCopiarPix").addEventListener("click",function(){
 });
 
 /* ---------- Pagamento Pix automático (Mercado Pago) ---------- */
-var pedidoAuto=null, pollingPix=null, pdfAuto=null;
+var pedidoAuto=null, pollingPix=null, pdfAuto=null, tokenAcessoPedido=null; // token só na memória, nunca salvo
 function pararPollingPix(){if(pollingPix){clearInterval(pollingPix);pollingPix=null}}
 function reiniciarPixAuto(){
   pararPollingPix();
-  pedidoAuto=null;pdfAuto=null;
+  pedidoAuto=null;pdfAuto=null;tokenAcessoPedido=null;
   mostrarErro("erroPixAuto","");
   $("pixAutoArea").classList.add("oculto");
   $("sucessoPixAuto").classList.add("oculto");
@@ -513,6 +517,7 @@ $("btnPagarPixAuto").addEventListener("click",function(){
       return;
     }
     pedidoAuto=res.j;
+    tokenAcessoPedido=res.j.token_acesso||null;
     // Total final vem do servidor (frete recotado lá); atualiza a conta na tela.
     $("conta").innerHTML=
       "<div><span>Frete</span><b>"+moeda(res.j.frete)+"</b></div>"+
@@ -560,7 +565,7 @@ function acompanharPedido(){
       $("aguardandoPix").textContent="Ainda não confirmamos o pagamento. Se você já pagou, chama a gente no WhatsApp que liberamos sua etiqueta.";
       return;
     }
-    chamarPagamento({acao:"status",pedido_id:pedidoAuto.pedido_id}).then(function(res){
+    chamarPagamento({acao:"status",pedido_id:pedidoAuto.pedido_id,token_acesso:tokenAcessoPedido}).then(function(res){
       if(!res.ok)return;
       if(res.j.status==="etiqueta_liberada"){
         pararPollingPix();
