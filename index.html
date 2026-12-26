@@ -12,80 +12,111 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Postaí Envios by Synapse — Frete para lojistas</title>
-<meta name="description" content="Cote frete de Correios, Jadlog e Loggi num lugar só. Plataforma para lojistas cotarem e acompanharem envios sem complicação.">
+<title>Postaí Envios by Synapse — Frete sem mensalidade para lojistas</title>
+<meta name="description" content="Frete sem mensalidade e sem contrato para a sua loja. Compare Correios, Jadlog, Loggi e J&T, pague só a etiqueta no Pix e imprima na hora.">
 <link rel="icon" type="image/jpeg" href="logo-postai.jpg">
 <style>
-:root{--verde:#0b4f3a;--verde2:#083d2d;--fundo:#f7f6f2;--texto:#22271f;--muted:#5c665c;--borda:#ddd8cc;--laranja:#d97a16;--erro:#b3261e}
+:root{--verde:#0a4a36;--verde2:#06382a;--verde-claro:#e9f3ee;--fundo:#f6f4ef;--papel:#fffdf9;--texto:#1d2420;--muted:#5a655e;--borda:#e2ddd0;--laranja:#e07b12;--laranja2:#c56608;--erro:#b3261e;--sombra:0 10px 30px rgba(6,56,42,.10)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);line-height:1.5}
-header{background:var(--verde);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
-.logo{width:56px;height:56px;border-radius:10px;flex:none;overflow:hidden}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--fundo);color:var(--texto);line-height:1.55;-webkit-font-smoothing:antialiased}
+header{background:rgba(255,253,249,.96);color:var(--texto);padding:10px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--borda)}
+.logo{width:46px;height:46px;border-radius:10px;flex:none;overflow:hidden}
 .logo img{width:100%;height:100%;display:block;object-fit:cover}
-header h1{font-size:19px;line-height:1.2}
-header p{font-size:12.5px;opacity:.85}
-main{max-width:760px;margin:0 auto;padding:18px 14px 60px}
-.intro h2{font-size:26px;line-height:1.25;margin:6px 0 8px}
-.intro p{color:var(--muted);font-size:15.5px}
-.transportadoras{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
-.transportadoras span{background:#fff;border:1px solid var(--borda);border-radius:20px;padding:5px 13px;font-size:13.5px;font-weight:600}
-section{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:18px 16px;margin-top:18px}
-section h3{font-size:17px;margin-bottom:4px}
-section .sub{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+.marca{flex:1;min-width:0}
+header h1{font-size:18px;line-height:1.15;letter-spacing:-.02em;color:var(--verde2)}
+header h1 span{font-weight:500;font-size:13px;color:var(--muted)}
+header p{font-size:12px;color:var(--muted)}
+.btn-topo{flex:none;width:auto;background:var(--laranja);color:#fff;text-decoration:none;font-weight:700;font-size:14.5px;padding:10px 16px;border-radius:9px}
+.btn-topo:hover{background:var(--laranja2)}
+.hero{background:linear-gradient(160deg,var(--verde2) 0%,var(--verde) 62%,#0d5c43 100%);color:#fff;padding:44px 18px 40px}
+.hero-inner{max-width:880px;margin:0 auto}
+.hero .selo-topo{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffd9ae;border:1px solid rgba(255,217,174,.45);border-radius:20px;padding:4px 12px;margin-bottom:16px}
+.hero h2{font-size:clamp(30px,6vw,46px);line-height:1.12;letter-spacing:-.025em;font-weight:800;max-width:640px}
+.hero h2 em{font-style:normal;color:#ffb25e}
+.hero .lead{margin-top:14px;font-size:16.5px;color:rgba(255,255,255,.88);max-width:600px}
+.beneficios{list-style:none;margin:22px 0 4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 22px;max-width:760px}
+.beneficios li{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:600}
+.beneficios .check{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;margin-top:1px}
+.beneficios .check svg{width:12px;height:12px;stroke:#ffb25e;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}
+.hero-cta a.principal{background:var(--laranja);color:#fff;text-decoration:none;font-weight:800;font-size:16px;padding:14px 26px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.hero-cta a.principal:hover{background:var(--laranja2)}
+.hero-cta .nota{font-size:13.5px;color:rgba(255,255,255,.8)}
+.transportadoras{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+.transportadoras span{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:20px;padding:5px 14px;font-size:13.5px;font-weight:600}
+main{max-width:880px;margin:0 auto;padding:26px 14px 60px}
+section{background:var(--papel);border:1px solid var(--borda);border-radius:16px;padding:24px 20px;margin-top:20px;box-shadow:var(--sombra)}
+section.destaque{border:1.5px solid #cfe3d8;margin-top:-6px}
+section h3{font-size:20px;letter-spacing:-.015em;color:var(--verde2);margin-bottom:4px}
+section .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:6px}
+.passo .num{width:34px;height:34px;border-radius:50%;background:var(--verde);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:10px}
+.passo h4{font-size:16px;color:var(--verde2);margin-bottom:4px}
+.passo p{font-size:14px;color:var(--muted)}
+.faq details{border-top:1px solid var(--borda);padding:13px 2px}
+.faq details:first-of-type{border-top:none}
+.faq summary{font-weight:700;font-size:15px;color:var(--verde2);cursor:pointer}
+.faq p{font-size:14px;color:var(--muted);margin-top:7px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-@media(max-width:520px){.grid3{grid-template-columns:1fr 1fr 1fr;gap:8px}}
-label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
-input,select{width:100%;padding:11px 10px;border:1px solid #c9c3b4;border-radius:7px;font-size:16px;background:#fff;color:var(--texto)}
-input:focus{outline:2px solid var(--verde);outline-offset:1px}
+@media(max-width:520px){.grid3{grid-template-columns:1fr 1fr 1fr;gap:8px}section{padding:20px 15px}.hero{padding:34px 16px 32px}}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;color:var(--verde2)}
+input,select{width:100%;padding:12px 11px;border:1.5px solid #cfc9b8;border-radius:9px;font-size:16px;background:#fff;color:var(--texto)}
+input:focus{outline:2px solid var(--verde);outline-offset:1px;border-color:var(--verde)}
 .campo{margin-bottom:12px}
-button{width:100%;background:var(--verde);color:#fff;border:none;border-radius:8px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+button{width:100%;background:var(--verde);color:#fff;border:none;border-radius:10px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;transition:background .15s}
 button:hover{background:var(--verde2)}
 button:disabled{opacity:.55;cursor:wait}
+#btnCotar{background:var(--laranja);font-size:17px;padding:16px}
+#btnCotar:hover{background:var(--laranja2)}
 button.secundario{background:#fff;color:var(--verde);border:1.5px solid var(--verde)}
-.erro{display:none;background:#fdecea;border:1px solid #f2b8b3;color:var(--erro);border-radius:8px;padding:11px 13px;font-size:14px;margin-top:12px}
-.aviso{background:#fff6e8;border:1px solid #f0d3a6;color:#7a4a08;border-radius:8px;padding:11px 13px;font-size:14px;margin-top:12px}
-.opcao{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--borda);border-radius:9px;padding:13px 14px;margin-bottom:10px;cursor:pointer;background:#fff}
-.opcao.selecionada{border-color:var(--verde);background:#eef6f1}
+button.secundario:hover{background:var(--verde-claro)}
+.erro{display:none;background:#fdecea;border:1px solid #f2b8b3;color:var(--erro);border-radius:9px;padding:11px 13px;font-size:14px;margin-top:12px}
+.aviso{background:#fff6e8;border:1px solid #f0d3a6;color:#7a4a08;border-radius:9px;padding:11px 13px;font-size:14px;margin-top:12px}
+.opcao{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--borda);border-radius:11px;padding:14px 15px;margin-bottom:10px;cursor:pointer;background:#fff}
+.opcao:hover{border-color:#b9cfc2}
+.opcao.selecionada{border-color:var(--verde);background:var(--verde-claro);box-shadow:0 0 0 1px var(--verde) inset}
 .opcao .nome{font-weight:700;font-size:15.5px}
 .opcao .prazo{color:var(--muted);font-size:13px}
-.opcao .preco{font-weight:800;font-size:18px;color:var(--verde);white-space:nowrap}
+.opcao .preco{font-weight:800;font-size:19px;color:var(--verde);white-space:nowrap}
 .selo{font-size:11px;font-weight:700;color:#fff;background:var(--laranja);border-radius:4px;padding:2px 7px;margin-left:7px;vertical-align:2px}
 .oculto{display:none}
 .resumo{font-size:14.5px}
-.resumo div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid #eee9dc}
+.resumo div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #eee9dc}
 .resumo div:last-child{border-bottom:none}
 .resumo b{text-align:right}
-footer{text-align:center;color:var(--muted);font-size:13px;padding:26px 16px 40px}
-footer a{color:var(--verde);font-weight:600;text-decoration:none}
+footer{background:var(--verde2);color:rgba(255,255,255,.85);text-align:center;font-size:13.5px;padding:34px 16px 42px;line-height:1.8}
+footer .marca-rodape{color:#fff;font-weight:800;font-size:16px;letter-spacing:-.01em}
+footer a{color:#ffb25e;font-weight:600;text-decoration:none}
 .buscando{font-size:12.5px;color:var(--muted);margin-top:4px;display:none}
 .endereco-auto{font-size:13.5px;color:var(--verde);font-weight:600;margin-top:5px;display:none}
-.sucesso{background:#eef6f1;border:1px solid #b9d8c6;color:var(--verde2);border-radius:8px;padding:11px 13px;font-size:14.5px;margin-top:12px}
-.login-dono{border:1px solid var(--borda);border-radius:9px;padding:14px;margin-top:14px;background:#fbfaf6}
+.sucesso{background:var(--verde-claro);border:1px solid #b9d8c6;color:var(--verde2);border-radius:9px;padding:12px 14px;font-size:14.5px;margin-top:12px}
+.login-dono{border:1px solid var(--borda);border-radius:11px;padding:14px;margin-top:14px;background:#fbfaf6}
 .login-dono p{font-size:13.5px;color:var(--muted);margin-bottom:10px}
 h4.grupo{font-size:14.5px;margin:16px 0 10px;color:var(--verde2)}
 h4.grupo:first-of-type{margin-top:2px}
-.conta{margin-top:14px;border:1.5px solid var(--verde);border-radius:9px;padding:6px 14px;background:#eef6f1}
+.conta{margin-top:14px;border:1.5px solid var(--verde);border-radius:11px;padding:6px 15px;background:var(--verde-claro)}
 .conta .total{font-size:17px}
-.conta .total b{color:var(--verde);font-size:19px}
-.pagamento{border:1px solid var(--borda);border-radius:9px;padding:14px;margin-top:14px;background:#fbfaf6}
+.conta .total b{color:var(--verde);font-size:20px}
+.pagamento{border:1px solid var(--borda);border-radius:11px;padding:16px;margin-top:14px;background:#fbfaf6}
 .pagamento h4{font-size:15.5px;color:var(--verde2);margin-bottom:6px}
 .pagamento p{font-size:13.5px;color:var(--muted);margin-bottom:10px}
-.pix-codigo{width:100%;font-family:monospace;font-size:12px;word-break:break-all;background:#fff;border:1px solid var(--borda);border-radius:7px;padding:10px;margin-bottom:10px;color:var(--texto)}
+.pix-codigo{width:100%;font-family:monospace;font-size:12px;word-break:break-all;background:#fff;border:1px solid var(--borda);border-radius:8px;padding:10px;margin-bottom:10px;color:var(--texto)}
 .pix-chave{font-size:13px;color:var(--muted);margin-top:10px;word-break:break-all}
 .pix-chave b{color:var(--texto)}
-.qr-pix{display:block;width:220px;max-width:70%;margin:12px auto;border:1px solid var(--borda);border-radius:9px;background:#fff;padding:8px}
+.qr-pix{display:block;width:220px;max-width:70%;margin:12px auto;border:1px solid var(--borda);border-radius:11px;background:#fff;padding:8px}
 .aguardando{text-align:center;font-weight:700;color:var(--verde2);margin:10px 0}
 .manual-pix{margin-top:16px;border-top:1px dashed var(--borda);padding-top:14px}
 .manual-pix h4{font-size:14.5px}
 .area-dono{margin-top:18px;border-top:1px dashed var(--borda);padding-top:14px}
 .area-dono h4{font-size:14.5px;color:var(--verde2)}
 .area-dono .sub{margin-bottom:0}
-.seguro{border:1.5px solid var(--verde);border-radius:9px;padding:13px 14px;margin-bottom:12px;background:#eef6f1}
+.seguro{border:1.5px solid #b9d8c6;border-radius:11px;padding:13px 14px;margin-bottom:12px;background:var(--verde-claro)}
 .seguro label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--verde2);margin-bottom:6px;cursor:pointer}
 .seguro input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--verde);cursor:pointer}
 .seguro p{font-size:13.5px;color:var(--muted)}
-.etiqueta-salva{border:1.5px solid var(--borda);border-radius:9px;padding:13px 14px;margin-bottom:10px;background:#fbfaf6}
+.etiqueta-salva{border:1.5px solid var(--borda);border-radius:11px;padding:13px 14px;margin-bottom:10px;background:#fbfaf6}
 .etiqueta-salva .codigo{font-family:monospace;font-size:12px;word-break:break-all;color:var(--muted)}
 .etiqueta-salva .detalhe{font-size:14px;margin:4px 0 10px}
 .etiqueta-salva .rastreio{font-size:13.5px;color:var(--verde2);font-weight:600;margin-top:8px}
@@ -94,20 +125,35 @@ h4.grupo:first-of-type{margin-top:2px}
 <body>
 <header>
   <div class="logo"><img src="logo-postai.jpg" alt="Logo Postaí Envios by Synapse"></div>
-  <div>
-    <h1>Postaí Envios <span style="font-weight:400;font-size:14px">by Synapse</span></h1>
+  <div class="marca">
+    <h1>Postaí Envios <span>by Synapse</span></h1>
     <p>Frete para lojistas · postaienvios.com.br</p>
   </div>
+  <a class="btn-topo" href="#cotacao">Cotar grátis</a>
 </header>
 
-<main>
-  <div class="intro">
-    <h2>Sua loja pagando menos no frete</h2>
-    <p>Cote em várias transportadoras num lugar só, compare preço e prazo de verdade e acompanhe seu envio sem complicação.</p>
-    <div class="transportadoras"><span>Correios</span><span>Jadlog</span><span>Loggi</span></div>
+<div class="hero">
+  <div class="hero-inner">
+    <span class="selo-topo">Para quem vende pela internet</span>
+    <h2>Frete sem mensalidade e <em>sem contrato</em> para a sua loja</h2>
+    <p class="lead">Compare Correios, Jadlog, Loggi e J&amp;T num lugar só, pague só a etiqueta que emitir e imprima na hora. Sem cadastro demorado, sem volume mínimo.</p>
+    <ul class="beneficios">
+      <li><span class="check"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></span>Sem custo fixo nem mensalidade</li>
+      <li><span class="check"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></span>Pague só a etiqueta emitida</li>
+      <li><span class="check"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></span>Pix libera a etiqueta na hora</li>
+      <li><span class="check"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></span>Seguro da mercadoria opcional</li>
+    </ul>
+    <div class="hero-cta">
+      <a class="principal" href="#cotacao">Cotar meu frete grátis</a>
+      <span class="nota">Preço e prazo reais, em segundos.</span>
+    </div>
+    <div class="transportadoras"><span>Correios</span><span>Jadlog</span><span>Loggi</span><span>J&amp;T Express</span><span>e mais</span></div>
   </div>
+</div>
 
-  <section id="cotacao">
+<main>
+
+  <section id="cotacao" class="destaque">
     <h3>1. Cote seu frete</h3>
     <p class="sub">Preço e prazo reais, direto das transportadoras.</p>
     <div class="grid">
@@ -217,6 +263,17 @@ h4.grupo:first-of-type{margin-top:2px}
     <button id="btnWhatsResumo" type="button" class="secundario" style="margin-top:14px">Concluir pelo WhatsApp</button>
   </section>
 
+
+  <section id="como-funciona">
+    <h3>Como funciona</h3>
+    <p class="sub">Do preço à etiqueta em três passos, direto do celular.</p>
+    <div class="passos">
+      <div class="passo"><div class="num">1</div><h4>Cote e compare</h4><p>Informe os CEPs, o peso e as medidas. Você vê preço e prazo reais de várias transportadoras de uma vez.</p></div>
+      <div class="passo"><div class="num">2</div><h4>Pague no Pix</h4><p>Preencha os dados do envio (o endereço vem automático pelo CEP) e pague o total no Pix, sem mensalidade.</p></div>
+      <div class="passo"><div class="num">3</div><h4>Imprima e poste</h4><p>Pagamento confirmado, etiqueta liberada na hora em PDF. Imprima, cole na caixa e poste na transportadora escolhida.</p></div>
+    </div>
+  </section>
+
   <section id="minhasEtiquetas">
     <h3>Minhas etiquetas</h3>
     <p class="sub">Fechou a página? Suas etiquetas pagas ficam salvas neste aparelho para imprimir quando quiser.</p>
@@ -242,10 +299,21 @@ h4.grupo:first-of-type{margin-top:2px}
     <button id="btnInteresse" type="button" class="secundario">Quero ser chamado no WhatsApp</button>
     <div class="erro" id="erroInteresse"></div>
   </section>
+
+  <section id="faq" class="faq">
+    <h3>Perguntas frequentes</h3>
+    <p class="sub">O essencial antes de enviar.</p>
+    <details><summary>Preciso pagar mensalidade ou fechar contrato?</summary><p>Não. Não há mensalidade, taxa de adesão nem volume mínimo. Você paga apenas a etiqueta que emitir: o frete da transportadora mais a taxa Postaí de 15% (mínimo de R$ 2,00), tudo mostrado antes de pagar.</p></details>
+    <details><summary>Como recebo a etiqueta?</summary><p>Pagando no Pix, a etiqueta é liberada automaticamente assim que o pagamento é confirmado, em PDF para imprimir. Ela também fica salva em &ldquo;Minhas etiquetas&rdquo; neste aparelho, e dá para recuperar depois pelo código do pedido e seu e-mail.</p></details>
+    <details><summary>O seguro é obrigatório?</summary><p>Não, ele já vem ligado na cotação, mas você pode desligar. Com seguro, há ressarcimento até o valor declarado (teto de R$ 3.000) em caso de extravio ou roubo, conforme as regras da transportadora.</p></details>
+    <details><summary>Preciso criar conta para cotar?</summary><p>Não. A cotação é gratuita e sem cadastro. Você só informa os dados do envio quando for emitir a etiqueta.</p></details>
+  </section>
 </main>
 
 <footer>
-  Postaí Envios by Synapse · <a href="https://www.instagram.com/postaienvios" target="_blank" rel="noopener">@postaienvios</a><br>
+  <div class="marca-rodape">Postaí Envios by Synapse</div>
+  Frete para lojistas, sem mensalidade e sem contrato.<br>
+  <a href="https://www.instagram.com/postaienvios" target="_blank" rel="noopener">@postaienvios</a> ·
   WhatsApp: <a href="https://wa.me/5511999099102" target="_blank" rel="noopener">(11) 99909-9102</a> · postaienvioss@gmail.com
 </footer>
 
