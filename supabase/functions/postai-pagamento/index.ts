@@ -352,6 +352,61 @@ function calcularConta(frete: number) {
   return { frete: Math.round(frete * 100) / 100, taxa, total };
 }
 
+// ---------- E-mail da etiqueta (Resend) ----------
+// Envia PDF + rastreio para o e-mail que o lojista usou no Pix. Sem
+// RESEND_API_KEY, simplesmente não envia. Falha de e-mail nunca quebra
+// emissão/status: só registra no log. Sem dados pessoais além do
+// próprio e-mail do cliente.
+async function enviarEtiquetaEmail(
+  pedido: any,
+  tracking: string | null,
+  pdfUrl: string | null,
+): Promise<boolean> {
+  try {
+    const chave = Deno.env.get("RESEND_API_KEY");
+    if (!chave) return false;
+    const email = String(pedido?.dados?.emailLojista || "").toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return false;
+    const de = Deno.env.get("POSTAI_EMAIL_FROM") ||
+      "Postaí Envios <onboarding@resend.dev>";
+    const rastreioHtml = tracking
+      ? `<p>Código de rastreio: <strong>${tracking}</strong></p>`
+      : "";
+    const pdfHtml = pdfUrl
+      ? `<p><a href="${pdfUrl}" style="display:inline-block;background:#0b4f3a;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Baixar etiqueta (PDF)</a></p>`
+      : "";
+    const html = `<div style="font-family:Arial,sans-serif;color:#222;max-width:520px">` +
+      `<h2>Sua etiqueta Postaí está pronta</h2>` +
+      `<p>Pagamento confirmado e etiqueta liberada para impressão.</p>` +
+      `<p>Código do pedido: <strong>${pedido.id}</strong></p>` +
+      rastreioHtml + pdfHtml +
+      `<p>Fechou a página? Volte em <a href="https://postaienvios.com.br">postaienvios.com.br</a>, ` +
+      `seção <strong>Minhas etiquetas</strong>, e recupere com o código do pedido e este e-mail.</p>` +
+      `<p>Postaí Envios by Synapse</p></div>`;
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${chave}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: de,
+        to: [email],
+        subject: "Sua etiqueta Postaí está pronta",
+        html,
+      }),
+    });
+    if (!r.ok) {
+      console.error("enviarEtiquetaEmail: Resend HTTP", r.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("enviarEtiquetaEmail:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 // ---------- Emissão da etiqueta após pagamento confirmado ----------
 // Mesma sequência da postai-etiqueta: criar (pending) -> pagar (checkout)
 // -> PDF. Qualquer falha vira pago_erro_emissao: o pagamento do lojista
@@ -413,6 +468,8 @@ async function emitirEtiqueta(pedido: any): Promise<void> {
       erro: pdfUrl ? null : "Etiqueta paga, mas o PDF não gerou na hora; dono reemite o PDF.",
       liberado_em: new Date().toISOString(),
     });
+    // E-mail com PDF/rastreio; falha aqui não desfaz a liberação.
+    await enviarEtiquetaEmail(pedido, tracking, pdfUrl);
   } catch (e) {
     await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
       status: "pago_erro_emissao",
@@ -607,6 +664,43 @@ Deno.serve(async (req) => {
       tracking: fresco.tracking,
       pdf_url: fresco.pdf_url,
     });
+  }
+
+  // ---------- reenviar_email: etiqueta também no e-mail do cliente ----------
+  // Mesmo critério do recuperar: código + mesmo e-mail do Pix + etiqueta
+  // liberada. Sem isso, 404 genérico. A falta da chave do Resend só é
+  // revelada depois de validar pedido/e-mail.
+  if (acao === "reenviar_email") {
+    if (!(await rateCheck(`reenviar-email:${ip}`, 10, 60))) {
+      return json(req, { erro: "Muitas tentativas seguidas. Aguarde um pouco." }, 429);
+    }
+    const pedidoId = texto(body.pedido_id, 60);
+    const email = texto(body.email, 120).toLowerCase();
+    if (!/^[0-9a-f-]{36}$/i.test(pedidoId) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return json(req, { erro: "Pedido não encontrado." }, 404);
+    }
+    const busca = await sb(
+      `postai_pedidos?id=eq.${pedidoId}&select=id,status,tracking,pdf_url,etiqueta_id,dados`,
+      "GET",
+    );
+    const pedido = Array.isArray(busca.data) ? busca.data[0] : null;
+    const emailGuardado = String(pedido?.dados?.emailLojista || "").toLowerCase();
+    if (!pedido || !emailGuardado || email !== emailGuardado ||
+        pedido.status !== "etiqueta_liberada") {
+      return json(req, { erro: "Pedido não encontrado." }, 404);
+    }
+    if (!Deno.env.get("RESEND_API_KEY")) {
+      return json(req,
+        { erro: "Envio por e-mail ainda não configurado.", configurado: false },
+        503,
+      );
+    }
+    const fresco = await refrescarEtiqueta(pedido);
+    const enviado = await enviarEtiquetaEmail(pedido, fresco.tracking, fresco.pdf_url);
+    if (!enviado) {
+      return json(req, { erro: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes." }, 502);
+    }
+    return json(req, { ok: true });
   }
 
   // ---------- criar: pedido + Pix do Mercado Pago ----------
