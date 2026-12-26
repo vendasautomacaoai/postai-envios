@@ -12,6 +12,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Postaí Envios by Synapse — Frete sem mensalidade para lojistas</title>
 <meta name="description" content="Frete sem mensalidade e sem contrato para a sua loja. Compare Correios, Jadlog, Loggi e J&T, pague só a etiqueta no Pix e imprima na hora.">
 <link rel="icon" type="image/jpeg" href="logo-postai.jpg">
@@ -166,7 +167,8 @@ h4.grupo:first-of-type{margin-top:2px}
     </div>
     <div class="seguro">
       <label for="seguro"><input type="checkbox" id="seguro" checked> Seguro da mercadoria</label>
-      <p>Com seguro, se a encomenda extraviar ou for roubada, há ressarcimento até o valor declarado (teto de R$ 3.000), conforme as regras da transportadora. Sem seguro, vale só a indenização automática da transportadora, sem ressarcimento do valor do produto. O custo do seguro já está dentro do preço do frete cotado.</p>
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px;text-decoration:underline">Como funciona o seguro?</summary>
+      <p>Com seguro, se a encomenda extraviar ou for roubada, há ressarcimento até o valor declarado (teto de R$ 3.000), conforme as regras da transportadora. Sem seguro, vale só a indenização automática da transportadora, sem ressarcimento do valor do produto. O custo do seguro já está dentro do preço do frete cotado.</p></details>
     </div>
     <div class="grid3">
       <div class="campo"><label for="comprimento">Compr. (cm)</label><input id="comprimento" inputmode="numeric" placeholder="16"></div>
@@ -423,7 +425,7 @@ $("btnCotar").addEventListener("click",function(){
     }
     var html="<p class='sub' style='margin-bottom:10px'>Toque numa opção para continuar:</p>";
     opcoes.forEach(function(o,i){
-      html+="<div class='opcao' data-i='"+i+"' role='button' tabindex='0'><div><span class='nome'>"+esc(o.nome)+"</span>"+(i===0?"<span class='selo'>MENOR PREÇO</span>":"")+"<div class='prazo'>Prazo estimado: "+o.prazo_dias+(o.prazo_dias===1?" dia útil":" dias úteis")+"</div></div><div class='preco'>"+moeda(o.preco)+"</div></div>";
+      html+="<div class='opcao' data-i='"+i+"' role='button' tabindex='0'><div><span class='nome'>"+esc(o.nome)+"</span>"+(i===0?"<span class='selo'>MENOR PREÇO</span>":"")+"<div class='prazo'>Prazo estimado: "+esc(o.prazo_dias)+(o.prazo_dias===1?" dia útil":" dias úteis")+"</div></div><div class='preco'>"+moeda(o.preco)+"</div></div>";
     });
     $("resultados").innerHTML=html;
     Array.prototype.forEach.call(document.querySelectorAll(".opcao"),function(el){
@@ -510,7 +512,7 @@ $("btnResumo").addEventListener("click",function(){
   var endTxt=endereco.logradouro+", "+numeroCasa+(compl?" - "+compl:"")+", "+endereco.bairro+" — "+endereco.localidade+"/"+endereco.uf+" · CEP "+$("cepDest2").value;
   $("resumo").innerHTML=
     "<div><span>Transportadora</span><b>"+esc(selecionada.nome)+"</b></div>"+
-    "<div><span>Frete cotado</span><b>"+moeda(selecionada.preco)+" · "+selecionada.prazo_dias+(selecionada.prazo_dias===1?" dia útil":" dias úteis")+"</b></div>"+
+    "<div><span>Frete cotado</span><b>"+moeda(selecionada.preco)+" · "+esc(selecionada.prazo_dias)+(selecionada.prazo_dias===1?" dia útil":" dias úteis")+"</b></div>"+
     "<div><span>Remetente</span><b>"+esc(nomeRem)+"</b></div>"+
     "<div><span>Origem</span><b>"+esc(endRemTxt)+"</b></div>"+
     "<div><span>Destinatário</span><b>"+esc(nome)+"</b></div>"+
@@ -607,7 +609,10 @@ var CHAVE_ETIQUETAS="postai_pedidos";
 function lerPedidosSalvos(){
   try{
     var lista=JSON.parse(localStorage.getItem(CHAVE_ETIQUETAS)||"[]");
-    return Array.isArray(lista)?lista:[];
+    if(!Array.isArray(lista))return[];
+    // Purga tokens salvos por versões antigas: etiqueta só com código+e-mail.
+    if(lista.some(function(p){return p&&p.token_acesso})){lista=lista.map(function(p){return{pedido_id:p.pedido_id,token_acesso:null,email:p.email,total:p.total,data:p.data}});localStorage.setItem(CHAVE_ETIQUETAS,JSON.stringify(lista))}
+    return lista;
   }catch(e){return[]}
 }
 function salvarPedidoLocal(pedido){
@@ -720,7 +725,7 @@ $("btnPagarPixAuto").addEventListener("click",function(){
     pedidoAuto=res.j;
     tokenAcessoPedido=res.j.token_acesso||null;
     // Salva neste aparelho: se fechar a página, volta em "Minhas etiquetas".
-    salvarPedidoLocal({pedido_id:res.j.pedido_id,token_acesso:tokenAcessoPedido,email:email,total:res.j.total,data:new Date().toISOString()});
+    salvarPedidoLocal({pedido_id:res.j.pedido_id,token_acesso:null,email:email,total:res.j.total,data:new Date().toISOString()}); // token só na memória
     // Total final vem do servidor (frete recotado lá); atualiza a conta na tela.
     $("conta").innerHTML=
       "<div><span>Frete</span><b>"+moeda(res.j.frete)+"</b></div>"+
@@ -950,7 +955,7 @@ $("btnInteresse").addEventListener("click",function(){
 </div>
 <script>
 (function(){
-  var CAMPOS=["cepOrigem","peso","comprimento","largura","altura","nomeRem","docRem","cepRem","numeroRem","complementoRem","emailLojista"];
+  var CAMPOS=["cepOrigem","peso","comprimento","largura","altura","nomeRem","cepRem","numeroRem","complementoRem","emailLojista"];
   function ler(){try{return JSON.parse(localStorage.getItem("postai_prefs")||"{}")}catch(e){return{}}}
   function salvar(){if(localStorage.getItem("postai_cookies")!=="aceito")return;var o=ler();CAMPOS.forEach(function(id){var el=document.getElementById(id);if(el)o[id]=el.value});var seg=document.getElementById("seguro");if(seg)o.seguro=seg.checked;try{localStorage.setItem("postai_prefs",JSON.stringify(o))}catch(e){}}
   function restaurar(){var o=ler();CAMPOS.forEach(function(id){var el=document.getElementById(id);if(el&&o[id]){el.value=o[id];el.dispatchEvent(new Event("change",{bubbles:true}))}});var seg=document.getElementById("seguro");if(seg&&typeof o.seguro==="boolean")seg.checked=o.seguro;}
