@@ -279,7 +279,7 @@ Deno.serve(async (req) => {
       volumes: { height, width, length, weight },
       // Sem seguro, a doc da SuperFrete pede insurance_value null.
       options: { insurance_value: seguro ? declarado : null, receipt: false, own_hand: false },
-      platform: "PostaiEnvios",
+      platform: "postaienvios",
     });
 
     if (!ok || !data?.id) {
