@@ -478,6 +478,36 @@ async function emitirEtiqueta(pedido: any): Promise<void> {
   }
 }
 
+
+// Ponto de postagem do pedido (objeto `pudo` da SuperFrete): só existe
+// quando a transportadora indica um ponto; null = agência/unidade.
+// A API não lista pontos por CEP — nunca inventamos endereço aqui.
+function formatarPontoPostagem(pudo: any): string | null {
+  if (!pudo || typeof pudo !== "object") return null;
+  const unit = texto(pudo.unit, 120);
+  const address = texto(pudo.address, 160);
+  const number = texto(pudo.number, 20);
+  const district = texto(pudo.district, 80);
+  const city = texto(pudo.city, 80);
+  const state = texto(pudo.state, 2).toUpperCase();
+  const cep = digitos(pudo.postal_code);
+  if (!address && !unit) return null;
+  const partes = [
+    unit,
+    [address, number].filter(Boolean).join(", "),
+    district,
+    [city, state].filter(Boolean).join("/"),
+    cep.length === 8 ? "CEP " + cep.slice(0, 5) + "-" + cep.slice(5) : "",
+  ].filter(Boolean);
+  return partes.length ? partes.join(" — ") : null;
+}
+function nomeTransportadora(service: unknown): string | null {
+  const nomes: Record<number, string> = {
+    1: "Correios", 2: "Correios", 17: "Correios", 3: "Jadlog", 31: "Loggi",
+  };
+  return nomes[Number(service)] ?? null;
+}
+
 // ---------- Refresh da etiqueta liberada ----------
 // O PDF gerado na emissão pode abrir vazio ("Nenhuma etiqueta disponível
 // para impressão neste link") e o rastreio pode vir nulo. Para pedido já
@@ -485,14 +515,16 @@ async function emitirEtiqueta(pedido: any): Promise<void> {
 // gravamos tracking/pdf_url frescos e devolvemos os valores novos.
 // Qualquer falha aqui devolve o que já estava gravado: o polling do
 // lojista nunca quebra por causa do refresh.
-async function refrescarEtiqueta(pedido: any): Promise<{ tracking: string | null; pdf_url: string | null }> {
-  const atual = { tracking: pedido.tracking ?? null, pdf_url: pedido.pdf_url ?? null };
+async function refrescarEtiqueta(pedido: any): Promise<{ tracking: string | null; pdf_url: string | null; ponto_postagem: string | null }> {
+  const atual = { tracking: pedido.tracking ?? null, pdf_url: pedido.pdf_url ?? null, ponto_postagem: null as string | null };
   const etiquetaId = texto(pedido.etiqueta_id, 80);
   if (pedido.status !== "etiqueta_liberada" || !etiquetaId) return atual;
   try {
     let tracking = atual.tracking;
+    let pontoPostagem: string | null = null;
     const info = await superfrete(`/api/v0/order/info/${encodeURIComponent(etiquetaId)}`, "GET");
     if (info.ok && info.data?.tracking) tracking = String(info.data.tracking);
+    if (info.ok) pontoPostagem = formatarPontoPostagem(info.data?.pudo);
 
     const impressa = await superfrete("/api/v0/tag/print", "POST", { orders: [etiquetaId] });
     const pdfUrl = impressa.ok && impressa.data?.url ? String(impressa.data.url) : atual.pdf_url;
@@ -504,7 +536,7 @@ async function refrescarEtiqueta(pedido: any): Promise<{ tracking: string | null
         erro: pdfUrl ? null : "Etiqueta paga, mas o PDF não gerou na hora; dono reemite o PDF.",
       }).catch(() => null);
     }
-    return { tracking, pdf_url: pdfUrl };
+    return { tracking, pdf_url: pdfUrl, ponto_postagem: pontoPostagem };
   } catch {
     return atual;
   }
@@ -619,7 +651,7 @@ Deno.serve(async (req) => {
     // Liberado: PDF/rastreio frescos da SuperFrete (fallback = gravado).
     const fresco = liberado
       ? await refrescarEtiqueta(pedido)
-      : { tracking: null, pdf_url: null };
+      : { tracking: null, pdf_url: null, ponto_postagem: null };
     return json(req, {
       status: pedido.status,
       frete: Number(pedido.frete),
@@ -628,6 +660,8 @@ Deno.serve(async (req) => {
       // Rastreio e PDF só depois de liberado.
       tracking: liberado ? fresco.tracking : null,
       pdf_url: liberado ? fresco.pdf_url : null,
+      ponto_postagem: liberado ? fresco.ponto_postagem : null,
+      transportadora: liberado ? nomeTransportadora(pedido.dados?.service) : null,
     });
   }
 
@@ -663,6 +697,8 @@ Deno.serve(async (req) => {
       total: Number(pedido.total),
       tracking: fresco.tracking,
       pdf_url: fresco.pdf_url,
+      ponto_postagem: fresco.ponto_postagem,
+      transportadora: nomeTransportadora(pedido.dados?.service),
     });
   }
 
