@@ -230,6 +230,7 @@ h4.grupo:first-of-type{margin-top:2px}
       <div class="erro" id="erroRecuperar"></div>
       <div class="sucesso oculto" id="sucessoRecuperar"></div>
       <button id="btnBaixarRecuperada" type="button" class="oculto" style="margin-top:12px">Baixar etiqueta (PDF)</button>
+      <button id="btnEmailRecuperada" type="button" class="secundario" style="margin-top:12px">Enviar etiqueta no meu e-mail</button>
     </div>
   </section>
 
@@ -629,6 +630,32 @@ $("btnRecuperar").addEventListener("click",function(){
 });
 $("btnBaixarRecuperada").addEventListener("click",function(){
   if(pdfRecuperada)window.open(pdfRecuperada,"_blank");
+});
+$("btnEmailRecuperada").addEventListener("click",function(){
+  mostrarErro("erroRecuperar","");
+  var pedidoId=$("recPedido").value.trim(), email=$("recEmail").value.trim();
+  if(!pedidoId||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+    mostrarErro("erroRecuperar","Informe o código do pedido e o e-mail usado no Pix.");
+    return;
+  }
+  var btn=this;btn.disabled=true;btn.textContent="Enviando…";
+  chamarPagamento({acao:"reenviar_email",pedido_id:pedidoId,email:email}).then(function(res){
+    btn.disabled=false;btn.textContent="Enviar etiqueta no meu e-mail";
+    if(res.ok&&res.j.ok){
+      var s=$("sucessoRecuperar");
+      s.textContent="Etiqueta enviada para o seu e-mail! Confira a caixa de entrada (e o spam, por garantia).";
+      s.classList.remove("oculto");
+      return;
+    }
+    if(res.j&&res.j.configurado===false){
+      mostrarErro("erroRecuperar","O envio por e-mail ainda não está ativo. Baixe o PDF aqui mesmo ou chama a gente no WhatsApp (11) 99909-9102.");
+      return;
+    }
+    mostrarErro("erroRecuperar",(res.j&&res.j.erro)||"Não conseguimos enviar o e-mail agora. Tente de novo em instantes.");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Enviar etiqueta no meu e-mail";
+    mostrarErro("erroRecuperar","Sem conexão agora. Tente de novo em instantes.");
+  });
 });
 renderizarEtiquetas();
 
