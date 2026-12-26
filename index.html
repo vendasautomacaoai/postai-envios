@@ -964,5 +964,29 @@ $("btnInteresse").addEventListener("click",function(){
   window.open("https://wa.me/"+WHATS+"?text="+encodeURIComponent(msg),"_blank");
 });
 </script>
+
+<div id="cookieBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#14231c;color:#fff;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;line-height:1.45">
+  <strong>Usamos cookies</strong> para lembrar suas configurações (CEP de origem, medidas da caixa e dados do remetente) e facilitar seus próximos envios. Nada de senha ou CPF de cliente é salvo.
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+    <button id="cookieAceitar" type="button" style="background:#f97316;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer">Aceitar e lembrar</button>
+    <button id="cookieRecusar" type="button" style="background:transparent;color:#fff;border:1px solid #ffffff66;border-radius:10px;padding:10px 18px;cursor:pointer">Agora não</button>
+  </div>
+</div>
+<script>
+(function(){
+  var CAMPOS=["cepOrigem","peso","comprimento","largura","altura","nomeRem","docRem","cepRem","numeroRem","complementoRem","emailLojista"];
+  function ler(){try{return JSON.parse(localStorage.getItem("postai_prefs")||"{}")}catch(e){return{}}}
+  function salvar(){if(localStorage.getItem("postai_cookies")!=="aceito")return;var o=ler();CAMPOS.forEach(function(id){var el=document.getElementById(id);if(el)o[id]=el.value});var seg=document.getElementById("seguro");if(seg)o.seguro=seg.checked;try{localStorage.setItem("postai_prefs",JSON.stringify(o))}catch(e){}}
+  function restaurar(){var o=ler();CAMPOS.forEach(function(id){var el=document.getElementById(id);if(el&&o[id]){el.value=o[id];el.dispatchEvent(new Event("change",{bubbles:true}))}});var seg=document.getElementById("seguro");if(seg&&typeof o.seguro==="boolean")seg.checked=o.seguro;}
+  document.addEventListener("DOMContentLoaded",function(){
+    restaurar();
+    CAMPOS.concat(["seguro"]).forEach(function(id){var el=document.getElementById(id);if(el){el.addEventListener("change",salvar);el.addEventListener("blur",salvar)}});
+    var b=document.getElementById("cookieBanner");
+    if(!localStorage.getItem("postai_cookies"))b.style.display="block";
+    document.getElementById("cookieAceitar").onclick=function(){localStorage.setItem("postai_cookies","aceito");b.style.display="none";salvar();};
+    document.getElementById("cookieRecusar").onclick=function(){localStorage.setItem("postai_cookies","recusado");b.style.display="none";};
+  });
+})();
+</script>
 </body>
 </html>
