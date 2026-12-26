@@ -2,13 +2,14 @@
 <html lang="pt-BR">
 <head>
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-PRVNP87W36"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=GTM-WBFPF4W6"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-PRVNP87W36');
+  gtag('config', 'GTM-WBFPF4W6');
 </script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Postaí Envios by Synapse — Frete para lojistas</title>
@@ -84,6 +85,10 @@ h4.grupo:first-of-type{margin-top:2px}
 .seguro label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--verde2);margin-bottom:6px;cursor:pointer}
 .seguro input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--verde);cursor:pointer}
 .seguro p{font-size:13.5px;color:var(--muted)}
+.etiqueta-salva{border:1.5px solid var(--borda);border-radius:9px;padding:13px 14px;margin-bottom:10px;background:#fbfaf6}
+.etiqueta-salva .codigo{font-family:monospace;font-size:12px;word-break:break-all;color:var(--muted)}
+.etiqueta-salva .detalhe{font-size:14px;margin:4px 0 10px}
+.etiqueta-salva .rastreio{font-size:13.5px;color:var(--verde2);font-weight:600;margin-top:8px}
 </style>
 </head>
 <body>
@@ -210,6 +215,22 @@ h4.grupo:first-of-type{margin-top:2px}
       <button id="btnBaixar" type="button" class="oculto" style="margin-top:14px">Baixar etiqueta (PDF)</button>
     </div>
     <button id="btnWhatsResumo" type="button" class="secundario" style="margin-top:14px">Concluir pelo WhatsApp</button>
+  </section>
+
+  <section id="minhasEtiquetas">
+    <h3>Minhas etiquetas</h3>
+    <p class="sub">Fechou a página? Suas etiquetas pagas ficam salvas neste aparelho para imprimir quando quiser.</p>
+    <div id="listaEtiquetas"></div>
+    <div class="manual-pix">
+      <h4>Não achou aqui? Recupere pelo código do pedido</h4>
+      <p>Use o código do pedido que mostramos na tela de sucesso e o mesmo e-mail do pagamento Pix.</p>
+      <div class="campo"><label for="recPedido">Código do pedido</label><input id="recPedido" placeholder="Cole o código do pedido" autocomplete="off"></div>
+      <div class="campo"><label for="recEmail">Seu e-mail (o mesmo do Pix)</label><input id="recEmail" type="email" autocomplete="email" placeholder="voce@exemplo.com"></div>
+      <button id="btnRecuperar" type="button" class="secundario">Recuperar minha etiqueta</button>
+      <div class="erro" id="erroRecuperar"></div>
+      <div class="sucesso oculto" id="sucessoRecuperar"></div>
+      <button id="btnBaixarRecuperada" type="button" class="oculto" style="margin-top:12px">Baixar etiqueta (PDF)</button>
+    </div>
   </section>
 
   <section id="interesse">
@@ -511,6 +532,106 @@ function chamarPagamento(corpo){
   return fetch(API_PAGAMENTO,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)})
     .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})});
 }
+/* ---------- Minhas etiquetas (salvas neste aparelho) ---------- */
+// Ao criar o pedido, guardamos código + token + e-mail neste aparelho para
+// o cliente voltar e imprimir depois de fechar a página. Máx. 20 pedidos.
+var CHAVE_ETIQUETAS="postai_pedidos";
+function lerPedidosSalvos(){
+  try{
+    var lista=JSON.parse(localStorage.getItem(CHAVE_ETIQUETAS)||"[]");
+    return Array.isArray(lista)?lista:[];
+  }catch(e){return[]}
+}
+function salvarPedidoLocal(pedido){
+  try{
+    var lista=lerPedidosSalvos().filter(function(p){return p.pedido_id!==pedido.pedido_id});
+    lista.unshift(pedido);
+    localStorage.setItem(CHAVE_ETIQUETAS,JSON.stringify(lista.slice(0,20)));
+  }catch(e){/* aparelho sem espaço/sem permissão: recuperação pelo código continua valendo */}
+  renderizarEtiquetas();
+}
+function renderizarEtiquetas(){
+  var lista=lerPedidosSalvos();
+  var area=$("listaEtiquetas");
+  if(!lista.length){
+    area.innerHTML="<p class='sub'>Nenhuma etiqueta salva neste aparelho ainda. Depois do primeiro pagamento, ela aparece aqui.</p>";
+    return;
+  }
+  area.innerHTML=lista.map(function(p,i){
+    var data=p.data?new Date(p.data).toLocaleDateString("pt-BR"):"";
+    return "<div class='etiqueta-salva'>"+
+      "<div class='detalhe'><b>Pedido de "+esc(data)+"</b>"+(p.total?" · "+moeda(Number(p.total)):"")+"</div>"+
+      "<div class='codigo'>Código do pedido: "+esc(p.pedido_id)+"</div>"+
+      "<button type='button' data-etiqueta='"+i+"' style='margin-top:10px'>Baixar etiqueta (PDF)</button>"+
+      "<div class='rastreio' id='rastreioSalvo"+i+"'></div>"+
+      "<div class='erro' id='erroSalvo"+i+"'></div>"+
+    "</div>";
+  }).join("");
+  Array.prototype.forEach.call(area.querySelectorAll("[data-etiqueta]"),function(btn){
+    btn.addEventListener("click",function(){
+      var p=lerPedidosSalvos()[parseInt(btn.getAttribute("data-etiqueta"),10)];
+      if(p)baixarEtiquetaSalva(p,btn);
+    });
+  });
+}
+function baixarEtiquetaSalva(p,btn){
+  var idx=lerPedidosSalvos().findIndex(function(x){return x.pedido_id===p.pedido_id});
+  mostrarErro("erroSalvo"+idx,"");
+  btn.disabled=true;btn.textContent="Buscando sua etiqueta…";
+  // Status com token devolve PDF fresco do servidor; sem token, tenta recuperar.
+  var corpo=p.token_acesso
+    ?{acao:"status",pedido_id:p.pedido_id,token_acesso:p.token_acesso}
+    :{acao:"recuperar",pedido_id:p.pedido_id,email:p.email};
+  chamarPagamento(corpo).then(function(res){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    if(!res.ok||res.j.status!=="etiqueta_liberada"||!res.j.pdf_url){
+      mostrarErro("erroSalvo"+idx,res.j&&res.j.status&&res.j.status!=="etiqueta_liberada"
+        ?"Este pedido ainda não está liberado. Se você já pagou, chama a gente no WhatsApp (11) 99909-9102."
+        :"Não conseguimos liberar o PDF agora. Tente de novo em instantes ou chama no WhatsApp (11) 99909-9102.");
+      return;
+    }
+    if(res.j.tracking)$("rastreioSalvo"+idx).textContent="Código de rastreio: "+res.j.tracking;
+    window.open(res.j.pdf_url,"_blank");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    mostrarErro("erroSalvo"+idx,"Sem conexão agora. Tente de novo em instantes.");
+  });
+}
+var pdfRecuperada=null;
+$("btnRecuperar").addEventListener("click",function(){
+  mostrarErro("erroRecuperar","");
+  $("sucessoRecuperar").classList.add("oculto");
+  $("btnBaixarRecuperada").classList.add("oculto");
+  pdfRecuperada=null;
+  var pedidoId=$("recPedido").value.trim(), email=$("recEmail").value.trim();
+  if(!pedidoId||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+    mostrarErro("erroRecuperar","Informe o código do pedido e o e-mail usado no Pix.");
+    return;
+  }
+  var btn=this;btn.disabled=true;btn.textContent="Recuperando…";
+  chamarPagamento({acao:"recuperar",pedido_id:pedidoId,email:email}).then(function(res){
+    btn.disabled=false;btn.textContent="Recuperar minha etiqueta";
+    if(!res.ok||res.j.status!=="etiqueta_liberada"){
+      mostrarErro("erroRecuperar","Não encontramos etiqueta liberada com esse código e e-mail. Confira os dados ou chama a gente no WhatsApp (11) 99909-9102.");
+      return;
+    }
+    // Guarda neste aparelho para as próximas vezes.
+    salvarPedidoLocal({pedido_id:pedidoId,token_acesso:null,email:email,total:res.j.total,data:new Date().toISOString()});
+    var s=$("sucessoRecuperar");
+    s.textContent="Etiqueta encontrada!"+(res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"")+" Baixe o PDF, imprima e cole na caixa.";
+    s.classList.remove("oculto");
+    pdfRecuperada=res.j.pdf_url;
+    if(pdfRecuperada)$("btnBaixarRecuperada").classList.remove("oculto");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Recuperar minha etiqueta";
+    mostrarErro("erroRecuperar","Sem conexão agora. Tente de novo em instantes.");
+  });
+});
+$("btnBaixarRecuperada").addEventListener("click",function(){
+  if(pdfRecuperada)window.open(pdfRecuperada,"_blank");
+});
+renderizarEtiquetas();
+
 $("btnPagarPixAuto").addEventListener("click",function(){
   mostrarErro("erroPixAuto","");
   if(!dadosEnvio||!contaAtual){mostrarErro("erroPixAuto","Confira os dados do envio e toque em Ver resumo primeiro.");return}
@@ -527,6 +648,8 @@ $("btnPagarPixAuto").addEventListener("click",function(){
     }
     pedidoAuto=res.j;
     tokenAcessoPedido=res.j.token_acesso||null;
+    // Salva neste aparelho: se fechar a página, volta em "Minhas etiquetas".
+    salvarPedidoLocal({pedido_id:res.j.pedido_id,token_acesso:tokenAcessoPedido,email:email,total:res.j.total,data:new Date().toISOString()});
     // Total final vem do servidor (frete recotado lá); atualiza a conta na tela.
     $("conta").innerHTML=
       "<div><span>Frete</span><b>"+moeda(res.j.frete)+"</b></div>"+
@@ -581,7 +704,7 @@ function acompanharPedido(){
         $("pixAutoArea").classList.add("oculto");
         var rastreio=res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"";
         var s=$("sucessoPixAuto");
-        s.textContent="Pagamento confirmado e etiqueta liberada!"+rastreio+" Baixe o PDF, imprima e cole na caixa.";
+        s.textContent="Pagamento confirmado e etiqueta liberada!"+rastreio+" Baixe o PDF, imprima e cole na caixa. Guarde o código do seu pedido para imprimir depois: "+pedidoAuto.pedido_id+" (ele também ficou salvo em Minhas etiquetas, neste aparelho).";
         s.classList.remove("oculto");
         pdfAuto=res.j.pdf_url;
         if(pdfAuto)$("btnBaixarAuto").classList.remove("oculto");
@@ -596,7 +719,17 @@ function acompanharPedido(){
   },5000);
 }
 $("btnBaixarAuto").addEventListener("click",function(){
-  if(pdfAuto)window.open(pdfAuto,"_blank");
+  // Busca PDF fresco no servidor (o link da emissão pode abrir vazio).
+  if(!pedidoAuto){if(pdfAuto)window.open(pdfAuto,"_blank");return}
+  var btn=this;btn.disabled=true;btn.textContent="Gerando PDF…";
+  chamarPagamento({acao:"status",pedido_id:pedidoAuto.pedido_id,token_acesso:tokenAcessoPedido}).then(function(res){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    var url=(res.ok&&res.j.pdf_url)?res.j.pdf_url:pdfAuto;
+    if(url)window.open(url,"_blank");
+  }).catch(function(){
+    btn.disabled=false;btn.textContent="Baixar etiqueta (PDF)";
+    if(pdfAuto)window.open(pdfAuto,"_blank");
+  });
 });
 
 /* ---------- Emissão de etiqueta (dono) ---------- */
