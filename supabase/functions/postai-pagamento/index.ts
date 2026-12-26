@@ -421,6 +421,38 @@ async function emitirEtiqueta(pedido: any): Promise<void> {
   }
 }
 
+// ---------- Refresh da etiqueta liberada ----------
+// O PDF gerado na emissão pode abrir vazio ("Nenhuma etiqueta disponível
+// para impressão neste link") e o rastreio pode vir nulo. Para pedido já
+// liberado, reconsultamos a SuperFrete (order/info + tag/print de novo),
+// gravamos tracking/pdf_url frescos e devolvemos os valores novos.
+// Qualquer falha aqui devolve o que já estava gravado: o polling do
+// lojista nunca quebra por causa do refresh.
+async function refrescarEtiqueta(pedido: any): Promise<{ tracking: string | null; pdf_url: string | null }> {
+  const atual = { tracking: pedido.tracking ?? null, pdf_url: pedido.pdf_url ?? null };
+  const etiquetaId = texto(pedido.etiqueta_id, 80);
+  if (pedido.status !== "etiqueta_liberada" || !etiquetaId) return atual;
+  try {
+    let tracking = atual.tracking;
+    const info = await superfrete(`/api/v0/order/info/${encodeURIComponent(etiquetaId)}`, "GET");
+    if (info.ok && info.data?.tracking) tracking = String(info.data.tracking);
+
+    const impressa = await superfrete("/api/v0/tag/print", "POST", { orders: [etiquetaId] });
+    const pdfUrl = impressa.ok && impressa.data?.url ? String(impressa.data.url) : atual.pdf_url;
+
+    if (tracking !== atual.tracking || pdfUrl !== atual.pdf_url) {
+      await sb(`postai_pedidos?id=eq.${pedido.id}`, "PATCH", {
+        tracking,
+        pdf_url: pdfUrl,
+        erro: pdfUrl ? null : "Etiqueta paga, mas o PDF não gerou na hora; dono reemite o PDF.",
+      }).catch(() => null);
+    }
+    return { tracking, pdf_url: pdfUrl };
+  } catch {
+    return atual;
+  }
+}
+
 // ---------- Webhook do Mercado Pago ----------
 // Não confiamos no corpo: buscamos o pagamento na API do MP com o token,
 // conferimos status, external_reference e valor contra o pedido gravado.
@@ -518,7 +550,7 @@ Deno.serve(async (req) => {
       return json(req, { erro: "Pedido não encontrado." }, 404);
     }
     const busca = await sb(
-      `postai_pedidos?id=eq.${pedidoId}&select=status,frete,taxa,total,tracking,pdf_url,dados`,
+      `postai_pedidos?id=eq.${pedidoId}&select=id,status,frete,taxa,total,tracking,pdf_url,etiqueta_id,dados`,
       "GET",
     );
     const pedido = Array.isArray(busca.data) ? busca.data[0] : null;
@@ -527,14 +559,53 @@ Deno.serve(async (req) => {
       return json(req, { erro: "Pedido não encontrado." }, 404);
     }
     const liberado = pedido.status === "etiqueta_liberada";
+    // Liberado: PDF/rastreio frescos da SuperFrete (fallback = gravado).
+    const fresco = liberado
+      ? await refrescarEtiqueta(pedido)
+      : { tracking: null, pdf_url: null };
     return json(req, {
       status: pedido.status,
       frete: Number(pedido.frete),
       taxa: Number(pedido.taxa),
       total: Number(pedido.total),
       // Rastreio e PDF só depois de liberado.
-      tracking: liberado ? pedido.tracking : null,
-      pdf_url: liberado ? pedido.pdf_url : null,
+      tracking: liberado ? fresco.tracking : null,
+      pdf_url: liberado ? fresco.pdf_url : null,
+    });
+  }
+
+  // ---------- recuperar: voltar pra imprimir depois de fechar a página ----------
+  // Cliente guarda o código do pedido (id) e usa o mesmo e-mail do Pix.
+  // Só devolve status/tracking/pdf_url de etiqueta já liberada; código ou
+  // e-mail errados (ou pedido não liberado) = 404 genérico, igual ao status.
+  // Nunca devolve dados pessoais do envio.
+  if (acao === "recuperar") {
+    if (!(await rateCheck(`recuperar:${ip}`, 20, 60))) {
+      return json(req, { erro: "Muitas consultas seguidas. Aguarde um pouco." }, 429);
+    }
+    const pedidoId = texto(body.pedido_id, 60);
+    const email = texto(body.email, 120).toLowerCase();
+    if (!/^[0-9a-f-]{36}$/i.test(pedidoId) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return json(req, { erro: "Pedido não encontrado." }, 404);
+    }
+    const busca = await sb(
+      `postai_pedidos?id=eq.${pedidoId}&select=id,status,frete,taxa,total,tracking,pdf_url,etiqueta_id,dados`,
+      "GET",
+    );
+    const pedido = Array.isArray(busca.data) ? busca.data[0] : null;
+    const emailGuardado = String(pedido?.dados?.emailLojista || "").toLowerCase();
+    if (!pedido || !emailGuardado || email !== emailGuardado ||
+        pedido.status !== "etiqueta_liberada") {
+      return json(req, { erro: "Pedido não encontrado." }, 404);
+    }
+    const fresco = await refrescarEtiqueta(pedido);
+    return json(req, {
+      status: pedido.status,
+      frete: Number(pedido.frete),
+      taxa: Number(pedido.taxa),
+      total: Number(pedido.total),
+      tracking: fresco.tracking,
+      pdf_url: fresco.pdf_url,
     });
   }
 
