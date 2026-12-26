@@ -121,6 +121,14 @@ h4.grupo:first-of-type{margin-top:2px}
 .etiqueta-salva .codigo{font-family:monospace;font-size:12px;word-break:break-all;color:var(--muted)}
 .etiqueta-salva .detalhe{font-size:14px;margin:4px 0 10px}
 .etiqueta-salva .rastreio{font-size:13.5px;color:var(--verde2);font-weight:600;margin-top:8px}
+
+.pontos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:6px}
+.ponto{border:1.5px solid var(--borda);border-radius:12px;padding:16px;background:#fbfaf6}
+.ponto h4{font-size:16px;color:var(--verde2);margin-bottom:5px}
+.ponto p{font-size:14px;color:var(--muted);margin-bottom:12px}
+.ponto a{display:inline-block;background:var(--verde);color:#fff;text-decoration:none;font-weight:700;font-size:14.5px;padding:11px 16px;border-radius:9px}
+.ponto a:hover{background:var(--verde2)}
+.ponto-postagem{margin-top:10px}
 </style>
 </head>
 <body>
@@ -276,6 +284,35 @@ h4.grupo:first-of-type{margin-top:2px}
     </div>
   </section>
 
+  <section id="onde-postar">
+    <h3>Onde postar sua encomenda</h3>
+    <p class="sub">Depois de imprimir a etiqueta, leve o pacote ao ponto da transportadora escolhida. Confira o endereço e o horário no localizador oficial antes de sair.</p>
+    <div class="campo"><label for="cepPonto">Seu CEP de origem</label><input id="cepPonto" inputmode="numeric" placeholder="01153-000" maxlength="9"></div>
+    <div class="pontos">
+      <div class="ponto">
+        <h4>Correios</h4>
+        <p>Leve a uma agência dos Correios ou ponto de atendimento (CEE/CEM) que aceite postagem de encomendas.</p>
+        <a href="https://buscaagencia.correios.com.br/app/index.php" target="_blank" rel="noopener">Buscar agência dos Correios</a>
+      </div>
+      <div class="ponto">
+        <h4>Jadlog</h4>
+        <p>Leve a uma unidade/franquia Jadlog ou ponto de coleta parceiro próximo do seu CEP.</p>
+        <a href="https://www.jadlog.com.br/unidades" target="_blank" rel="noopener">Buscar unidade Jadlog</a>
+      </div>
+      <div class="ponto">
+        <h4>Loggi</h4>
+        <p>Leve a um LoggiPonto, o ponto de coleta parceiro da Loggi mais próximo de você.</p>
+        <a href="https://www.loggi.com/loggiponto/" target="_blank" rel="noopener">Buscar LoggiPonto</a>
+      </div>
+      <div class="ponto">
+        <h4>J&amp;T Express</h4>
+        <p>Leve a um Ponto J&amp;T ou unidade da J&amp;T Express que realize postagem (drop-off).</p>
+        <a href="https://www.jtexpress.com.br/networkSelect" target="_blank" rel="noopener">Buscar Ponto J&amp;T</a>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px;margin-bottom:0">Quando a transportadora indica um ponto específico para o seu pedido, o endereço aparece na tela de sucesso e em &ldquo;Minhas etiquetas&rdquo; após informar código do pedido + e-mail.</p>
+  </section>
+
   <section id="minhasEtiquetas">
     <h3>Minhas etiquetas</h3>
     <p class="sub">Para baixar sua etiqueta, informe o código do pedido e o e-mail usado no pagamento.</p>
@@ -398,9 +435,30 @@ function gerarPixCopiaECola(valor, txid){
   return payload + crc16CCITT(payload);
 }
 function mascaraCep(el){el.addEventListener("input",function(){var d=soDigitos(el.value).slice(0,8);el.value=d.length>5?d.slice(0,5)+"-"+d.slice(5):d})}
-["cepOrigem","cepDestino","cepDest2","cepRem"].forEach(function(id){mascaraCep($(id))});
+["cepOrigem","cepDestino","cepDest2","cepRem","cepPonto"].forEach(function(id){mascaraCep($(id))});
+$("cepOrigem").addEventListener("change",sincronizarCepPonto);
+$("cepOrigem").addEventListener("blur",sincronizarCepPonto);
 $("cpfDest").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>9)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);else if(d.length>6)r=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6);else if(d.length>3)r=d.slice(0,3)+"."+d.slice(3);this.value=r});
 $("whatsLoja").addEventListener("input",function(){var d=soDigitos(this.value).slice(0,11);var r=d;if(d.length>6)r="("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);else if(d.length>2)r="("+d.slice(0,2)+") "+d.slice(2);this.value=r});
+
+
+/* ---------- Ponto de postagem ---------- */
+function orientacaoPostagem(transportadora){
+  var t=String(transportadora||"").toLowerCase();
+  if(t.indexOf("correios")>=0)return "Leve sua encomenda a uma agência dos Correios ou ponto de atendimento (CEE/CEM). Veja a mais próxima em \u201cOnde postar sua encomenda\u201d nesta página.";
+  if(t.indexOf("jadlog")>=0)return "Leve sua encomenda a uma unidade/franquia Jadlog ou ponto de coleta parceiro. Veja o mais próximo em \u201cOnde postar sua encomenda\u201d nesta página.";
+  if(t.indexOf("loggi")>=0)return "Leve sua encomenda a um LoggiPonto. Veja o mais próximo em \u201cOnde postar sua encomenda\u201d nesta página.";
+  if(t.indexOf("j&t")>=0||t.indexOf("j&amp;t")>=0)return "Leve sua encomenda a um Ponto J&T ou unidade que realize postagem. Veja o mais próximo em \u201cOnde postar sua encomenda\u201d nesta página.";
+  return "Leve sua encomenda ao ponto da transportadora escolhida. Veja os localizadores oficiais em \u201cOnde postar sua encomenda\u201d nesta página.";
+}
+function textoPontoPostagem(resposta, transportadoraReserva){
+  if(resposta&&resposta.ponto_postagem)return "Leve sua encomenda em: "+resposta.ponto_postagem+".";
+  return orientacaoPostagem((resposta&&resposta.transportadora)||transportadoraReserva);
+}
+function sincronizarCepPonto(){
+  var origem=$("cepOrigem"), ponto=$("cepPonto");
+  if(origem&&ponto&&origem.value)ponto.value=origem.value;
+}
 
 function mostrarErro(id,msg){var e=$(id);e.textContent=msg;e.style.display=msg?"block":"none"}
 
@@ -668,7 +726,7 @@ $("btnRecuperar").addEventListener("click",function(){
     // Guarda neste aparelho para as próximas vezes.
     salvarPedidoLocal({pedido_id:pedidoId,token_acesso:null,email:email,total:res.j.total,data:new Date().toISOString()});
     var s=$("sucessoRecuperar");
-    s.textContent="Etiqueta encontrada!"+(res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"")+" Baixe o PDF, imprima e cole na caixa.";
+    s.innerHTML=esc("Etiqueta encontrada!"+(res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"")+" Baixe o PDF, imprima e cole na caixa.")+"<div class='ponto-postagem'><b>"+esc(textoPontoPostagem(res.j,null))+"</b></div>";
     s.classList.remove("oculto");
     pdfRecuperada=res.j.pdf_url;
     if(pdfRecuperada)$("btnBaixarRecuperada").classList.remove("oculto");
@@ -780,7 +838,7 @@ function acompanharPedido(){
         $("pixAutoArea").classList.add("oculto");
         var rastreio=res.j.tracking?(" Código de rastreio: "+res.j.tracking+"."):"";
         var s=$("sucessoPixAuto");
-        s.textContent="Pagamento confirmado e etiqueta liberada!"+rastreio+" Baixe o PDF, imprima e cole na caixa. Guarde o código do seu pedido para imprimir depois: "+pedidoAuto.pedido_id+" (guarde esse código: com ele e seu e-mail você baixa a etiqueta de novo em Minhas etiquetas).";
+        s.innerHTML=esc("Pagamento confirmado e etiqueta liberada!"+rastreio+" Baixe o PDF, imprima e cole na caixa. Guarde o código do seu pedido para imprimir depois: "+pedidoAuto.pedido_id+" (com ele e seu e-mail você baixa a etiqueta de novo em Minhas etiquetas).")+"<div class='ponto-postagem'><b>"+esc(textoPontoPostagem(res.j,selecionada&&selecionada.nome))+"</b></div>";
         s.classList.remove("oculto");
         pdfAuto=res.j.pdf_url;
         if(pdfAuto)$("btnBaixarAuto").classList.remove("oculto");
